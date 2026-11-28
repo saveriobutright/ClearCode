@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Codice in chiaro</title>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/typescript.js"></script>
+<script defer src="/svelte.js"></script>
+<script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<div id="application">
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="/" aria-label="Codice in chiaro, pagina iniziale"><span class="brand-mark" aria-hidden="true">⌘</span> Codice in chiaro</a>
+    <span class="local"><span aria-hidden="true"></span>Analisi locale</span>
+    <div class="actions">
+      <button id="demo" class="quiet">Apri demo</button>
+      <button id="command-trigger" class="quiet" aria-haspopup="dialog">Comandi <kbd>Ctrl K</kbd></button>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Attiva tema scuro" aria-pressed="false"><span class="sun" aria-hidden="true">☼</span><span class="moon" aria-hidden="true">☾</span></button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="heading">
+    <div class="project-intro">
+      <p class="kicker" id="scope">Progetto di esempio</p>
+      <h1 id="project">Prenotazione di posti</h1>
+      <p id="status" role="status">Caricamento del grafo…</p>
+    </div>
+    <div class="hero-actions">
+      <button id="show-github" class="primary hero-button" aria-haspopup="dialog">Importa da GitHub <span aria-hidden="true">↗</span></button>
+      <button id="open-folder" class="hero-button secondary" type="button">Apri cartella</button>
+      <input class="visually-hidden" type="file" id="folder" webkitdirectory multiple tabindex="-1">
+    </div>
+  </div>
+  <div class="operations">
+    <div class="operation-field">
+      <label for="operation">Operazione</label>
+      <select id="operation" aria-label="Operazione del grafo"><option>Tutte le operazioni</option></select>
+    </div>
+    <div id="operation-empty" hidden><span>Nessun flusso individuato</span> <button id="try-demo" class="quiet" type="button">Apri la demo</button></div>
+    <div id="legend" hidden><span class="request">Richiesta</span><span class="response">Risposta</span></div>
+    <span id="activity" role="status" hidden></span>
+    <button id="show-guide" class="quiet" aria-controls="guide" aria-expanded="false">Apri guida <span aria-hidden="true">↓</span></button>
+  </div>
+  <div class="workspace">
+    <section class="map" aria-labelledby="map-title">
+      <div class="map-top">
+        <div>
+          <h2 id="map-title">Grafo del progetto</h2>
+          <nav id="crumbs" aria-label="Posizione nel progetto"></nav>
+        </div>
+        <div class="map-controls">
+          <div class="view-switch" role="group" aria-label="Visualizzazione del grafo">
+            <button type="button" data-graph-mode="general" aria-pressed="true">Generale</button>
+            <button type="button" data-graph-mode="specific" aria-pressed="false">Specifica</button>
+          </div>
+        </div>
+      </div>
+      <div class="graph-stage">
+        <canvas id="graph" tabindex="0" aria-describedby="graph-hint" aria-label="Grafo tridimensionale del progetto">Usa l’elenco dei nodi qui sotto.</canvas>
+        <div class="graph-skeleton" id="graph-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p id="graph-empty" class="graph-empty" hidden>Qui non ci sono altri nodi. <button id="back-to-map" type="button">Torna alla panoramica</button></p>
+        <div class="graph-tools" aria-label="Controlli della vista" role="group">
+          <button id="zoom-out" type="button" aria-label="Riduci zoom" title="Riduci zoom (−)">−</button>
+          <button id="zoom-in" type="button" aria-label="Aumenta zoom" title="Aumenta zoom (+)">+</button>
+          <button id="reset" type="button" title="Ripristina vista (0)">Ripristina vista</button>
+        </div>
+      </div>
+      <div class="map-bottom">
+        <p id="graph-hint">Trascina per ruotare · Scorri per ingrandire · <kbd>Maiusc</kbd> + trascina per spostare</p>
+        <div id="nodes" aria-label="Nodi visibili"></div>
+      </div>
+    </section>
+    <aside id="inspector" aria-label="Dettagli del nodo" tabindex="-1">
+      <p class="inspector-label">Esplora</p>
+      <h2>Dettagli del progetto</h2>
+      <div class="text-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+    </aside>
+  </div>
+  <section class="lab" id="exercise"></section>
+  <section id="guide" aria-label="Guida al progetto" hidden>
+    <div class="guide-controls">
+      <div class="operation-field"><label for="guide-operation">Operazione nella guida</label><select id="guide-operation"></select></div>
+      <button id="close-guide" class="quiet">Chiudi guida</button>
+      <button id="print" class="primary">Esporta PDF</button>
+    </div>
+    <article id="report"></article>
+  </section>
+</main>
+</div>
+
+<dialog id="github" aria-labelledby="github-title">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <div class="dialog-heading"><h2 id="github-title">Importa da GitHub</h2><button type="button" class="dialog-close" data-close aria-label="Chiudi importazione">×</button></div>
+  <form id="github-form" novalidate>
+    <label for="repo-url">Link della repo pubblica</label>
+    <input id="repo-url" type="url" name="repository" placeholder="https://github.com/proprietario/progetto" aria-describedby="github-help github-error" autocomplete="url" required>
+    <p id="github-help" class="muted">Per un progetto privato, apri la sua cartella.</p>
+    <p id="github-error" class="field-error" role="status" hidden></p>
+    <div class="import-controls">
+      <button id="repo-example" class="quiet" type="button">Usa Book Store Project</button>
+      <button id="repo-submit" class="primary" type="submit">Analizza repo</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="commands" aria-labelledby="commands-title">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <div class="dialog-heading"><h2 id="commands-title">Comandi</h2><button type="button" class="dialog-close" data-close aria-label="Chiudi comandi">×</button></div>
+  <label for="command-search">Cerca un comando</label>
+  <input id="command-search" type="search" placeholder="Es. operazione, cartella, tema" autocomplete="off">
+  <div id="command-results"></div>
+</dialog>
+
+<ol id="toasts" aria-label="Notifiche" aria-live="polite"></ol>
+</body>
+</html>

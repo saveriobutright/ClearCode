@@ -1,0 +1,13 @@
+{
+  "name": "codice-in-chiaro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "svelte": "5.58.0",
+    "typescript": "5.9.2"
+  }
+}
