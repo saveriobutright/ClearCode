@@ -2,6 +2,8 @@
 
 **Explore an unfamiliar JavaScript, TypeScript, or Svelte codebase from the project overview down to the source.**
 
+[![CI][ci-badge]][ci-link]
+[![License: MIT][license-badge]][license-link]
 [![Status: Early development][status-badge]][status-link]
 [![Node.js: 22+][node-badge]][quick-start-link]
 [![Analysis: Local][analysis-badge]][privacy-link]
@@ -57,6 +59,19 @@ A loopback HTTP server serves the application. A Web Worker analyzes imported fi
 | [`src/ui/`](src/ui/) | Application shell, inspector, controls, styles, and built-in demo |
 | [`server.mjs`](server.mjs) | Local HTTP server |
 
+## Development checks
+
+```sh
+npm run lint
+npm test
+npx playwright-core install chromium
+npm run test:browser
+```
+
+The lint script checks JavaScript syntax, relative imports, and trailing whitespace. Unit tests cover source analysis, graph filtering, imports, and exercises. The Chromium test starts a temporary local server, imports a fixture folder, opens an operation, and downloads a PDF. The tests use local fixtures or simulated GitHub responses.
+
+GitHub Actions runs these checks on pushes to `main` and pull requests targeting it. See the [changelog](CHANGELOG.md) for release notes.
+
 ## Privacy and network
 
 Local source files stay in the browser. Once dependencies are installed, the demo and local folder imports work offline. Public repository imports download source files from GitHub and analyze them on your device. To inspect a private repository, import a local checkout with **Apri cartella**.
@@ -68,6 +83,14 @@ Local source files stay in the browser. Once dependencies are installed, the dem
 - The exercise interpreter supports a subset of JavaScript and TypeScript. It evaluates isolated examples rather than launching the imported application or running its test suite.
 - Imports accept up to **250 source files**, **300 kB per file**, and **5 MB in total**.
 
+## License
+
+ClearCode is licensed under the [MIT License](LICENSE).
+
+[ci-badge]: https://github.com/saveriobutright/ClearCode/actions/workflows/ci.yml/badge.svg?branch=main
+[ci-link]: https://github.com/saveriobutright/ClearCode/actions/workflows/ci.yml
+[license-badge]: https://img.shields.io/badge/license-MIT-0F372B?style=flat-square
+[license-link]: LICENSE
 [status-badge]: https://img.shields.io/badge/status-early%20development-E8392B?style=flat-square
 [node-badge]: https://img.shields.io/badge/Node.js-22%2B-0F372B?style=flat-square&logo=nodedotjs&logoColor=white
 [analysis-badge]: https://img.shields.io/badge/analysis-local-0F372B?style=flat-square
