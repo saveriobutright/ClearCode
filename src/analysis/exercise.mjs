@@ -134,8 +134,43 @@ export function runExercise(ts, definition, code, inputs) {
   }
 
   const closures = new WeakSet();
-  const result = runFunction(decl, new Map(definition.names.map((name, index) => [name, inputs[index]])), inputs);
+  const result = runFunction(decl, new Map(), inputs);
   if (result && closures.has(result)) return unsupported();
   return { result, branches };
 }
 
+export function analyzeComparison(ts, code, values) {
+  const file = ts.createSourceFile('prova.ts', code, ts.ScriptTarget.Latest, true);
+  const [statement] = file.statements;
+  const expr = statement?.expression;
+  const check = new Map([
+    ['>=', (left, right) => left >= right], ['>', (left, right) => left > right],
+    ['<=', (left, right) => left <= right], ['<', (left, right) => left < right],
+    ['===', (left, right) => left === right], ['!==', (left, right) => left !== right],
+  ]);
+  if (file.parseDiagnostics.length || file.statements.length !== 1 || !ts.isReturnStatement(statement)
+      || !expr || !ts.isBinaryExpression(expr)) throw new Error('Scrivi un confronto nella forma: return disponibili >= richiesti;');
+  const operator = expr.operatorToken.getText(file);
+  if (!check.has(operator)) throw new Error('Usa uno di questi confronti: >=, >, <=, <, ===, !==.');
+  function number(ast) {
+    if (ts.isNumericLiteral(ast) && Number.isFinite(Number(ast.text))) return Number(ast.text);
+    if (ts.isIdentifier(ast) && Object.hasOwn(values, ast.text) && Number.isFinite(values[ast.text])) return values[ast.text];
+    throw new Error('Usa richiesti, disponibili oppure un numero in ciascun lato del confronto.');
+  }
+  const left = number(expr.left);
+  const right = number(expr.right);
+  return { condition: left + ' ' + operator + ' ' + right, accepted: check.get(operator)(left, right) };
+}
+
+export function formatResult(value) {
+  let remaining = 120;
+  function stringify(item) {
+    if (--remaining < 0) throw new Error('Il risultato è troppo grande da visualizzare.');
+    if (Array.isArray(item)) return '[' + item.map(stringify).join(', ') + ']';
+    if (item !== null && typeof item === 'object') throw new Error('Il risultato non è un valore visualizzabile.');
+    if (typeof item === 'number' && !Number.isFinite(item)) return String(item);
+    if (Object.is(item, -0)) return '-0';
+    return JSON.stringify(item) ?? 'undefined';
+  }
+  return stringify(value);
+}

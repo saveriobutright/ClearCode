@@ -1,68 +1,9 @@
 import { describeFunction, isTestPath, roleFor } from './teaching.mjs';
 import { interactionFromCall } from './operations.mjs';
+import { createSourceProgram } from './source-program.mjs';
 
-export function isSource(path) {
-  return /\.(?:[cm]?[jt]s|[jt]sx|svelte)$/i.test(path) && !/\.(?:d\.[cm]?ts|min\.[cm]?js)$/i.test(path)
-    && !path.split('/').some(part => part.startsWith('.') || ['node_modules', 'dist', 'build', 'coverage', 'vendor', 'target'].includes(part));
-}
-
-export function analyze(ts, files, { parseSvelte, semanticAreas = false, compilerOptions = {} } = {}) {
-  const originals = new Map();
-  const paths = new Map();
-  const warnings = [];
-  for (const file of files) {
-    let virtual = '/' + file.path;
-    let code = file.text;
-    if (file.path.endsWith('.svelte')) {
-      virtual += '.ts';
-      try {
-        const component = parseSvelte(file.text, { modern: true });
-        const scripts = [component.instance, component.module].filter(Boolean).sort((a, b) => a.start - b.start);
-        let end = 0;
-        code = '';
-        for (const script of scripts) {
-          const { start, end: stop } = script.content;
-          code += file.text.slice(end, start).replace(/[^\r\n]/g, ' ') + file.text.slice(start, stop);
-          end = stop;
-        }
-        code += file.text.slice(end).replace(/[^\r\n]/g, ' ') + '\nexport default {} as unknown;';
-      } catch {
-        warnings.push(file.path);
-        code = file.text.replace(/[^\r\n]/g, ' ');
-      }
-    }
-    originals.set(virtual, file);
-    paths.set(virtual, code);
-  }
-  const dirs = new Set(['/']);
-  for (const path of paths.keys()) {
-    for (let index = path.indexOf('/', 1); index > 0; index = path.indexOf('/', index + 1)) dirs.add(path.slice(0, index));
-  }
-  const options = {
-    allowJs: true, noLib: true, noEmit: true, module: ts.ModuleKind.ESNext,
-    jsx: ts.JsxEmit.Preserve, moduleResolution: ts.ModuleResolutionKind.Bundler,
-    ...compilerOptions,
-  };
-  const host = {
-    getDefaultLibFileName: () => '/lib.d.ts',
-    getNewLine: () => '\n',
-    writeFile: () => {},
-    getCurrentDirectory: () => '/',
-    useCaseSensitiveFileNames: () => true,
-    getCanonicalFileName: path => path,
-    fileExists: path => paths.has(path),
-    directoryExists: path => dirs.has(path),
-    readFile: path => paths.get(path),
-    getSourceFile: (path, target) => paths.has(path) ? ts.createSourceFile(path, paths.get(path), target, true) : undefined,
-  };
-  function resolve(name, containing) {
-    const actual = ts.resolveModuleName(name, containing, options, host).resolvedModule;
-    if (actual) return actual;
-    const sveltePath = ts.resolveModuleName(name + '.ts', containing, options, host).resolvedModule;
-    return sveltePath?.resolvedFileName.endsWith('.svelte.ts') ? sveltePath : undefined;
-  }
-  host.resolveModuleNames = (names, containing) => names.map(name => resolve(name, containing));
-  const program = ts.createProgram([...paths.keys()], options, host);
+export function analyze(ts, files, { parseSvelte, semanticAreas = false } = {}) {
+  const { program, originals, warnings, resolve } = createSourceProgram(ts, files, parseSvelte);
   const checker = program.getTypeChecker();
   const byDeclaration = new Map();
   const byFile = new Map();
@@ -246,27 +187,4 @@ function literal(ts, value) {
     if (elements.every(item => item.ok)) return { ok: true, value: elements.map(item => item.value) };
   }
   return { ok: false };
-}
-
-export function analyzeComparison(ts, code, values) {
-  const file = ts.createSourceFile('prova.ts', code, ts.ScriptTarget.Latest, true);
-  const [statement] = file.statements;
-  const expr = statement?.expression;
-  const check = new Map([
-    ['>=', (left, right) => left >= right], ['>', (left, right) => left > right],
-    ['<=', (left, right) => left <= right], ['<', (left, right) => left < right],
-    ['===', (left, right) => left === right], ['!==', (left, right) => left !== right],
-  ]);
-  if (file.parseDiagnostics.length || file.statements.length !== 1 || !ts.isReturnStatement(statement)
-      || !expr || !ts.isBinaryExpression(expr)) throw new Error('Scrivi un confronto nella forma: return disponibili >= richiesti;');
-  const operator = expr.operatorToken.getText(file);
-  if (!check.has(operator)) throw new Error('Usa uno di questi confronti: >=, >, <=, <, ===, !==.');
-  function number(ast) {
-    if (ts.isNumericLiteral(ast) && Number.isFinite(Number(ast.text))) return Number(ast.text);
-    if (ts.isIdentifier(ast) && Object.hasOwn(values, ast.text) && Number.isFinite(values[ast.text])) return values[ast.text];
-    throw new Error('Usa richiesti, disponibili oppure un numero in ciascun lato del confronto.');
-  }
-  const left = number(expr.left);
-  const right = number(expr.right);
-  return { condition: left + ' ' + operator + ' ' + right, accepted: check.get(operator)(left, right) };
 }

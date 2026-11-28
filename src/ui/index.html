@@ -4,14 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Codice in chiaro</title>
-<script src="/theme.js"></script>
-<link rel="stylesheet" href="/style.css">
+<script src="/src/ui/theme.js"></script>
+<link rel="stylesheet" href="/src/ui/style.css">
 <script defer src="/typescript.js"></script>
 <script defer src="/svelte.js"></script>
-<script type="module" src="/app.mjs"></script>
+<script type="module" src="/src/ui/app.mjs"></script>
 </head>
 <body>
-<div id="application">
 <header class="top">
   <div class="top-inner">
     <a class="brand" href="/" aria-label="Codice in chiaro, pagina iniziale"><span class="brand-mark" aria-hidden="true">⌘</span> Codice in chiaro</a>
@@ -91,7 +90,6 @@
     <article id="report"></article>
   </section>
 </main>
-</div>
 
 <dialog id="github" aria-labelledby="github-title">
   <div class="sheet-grip" aria-hidden="true"></div>
@@ -103,7 +101,7 @@
     <p id="github-error" class="field-error" role="status" hidden></p>
     <div class="import-controls">
       <button id="repo-example" class="quiet" type="button">Usa Book Store Project</button>
-      <button id="repo-submit" class="primary" type="submit">Analizza repo</button>
+      <button class="primary" type="submit">Analizza repo</button>
     </div>
   </form>
 </dialog>

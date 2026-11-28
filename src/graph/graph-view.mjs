@@ -1,4 +1,4 @@
-import { conceptFor } from './teaching.mjs';
+import { conceptFor } from '../analysis/teaching.mjs';
 
 const collator = new Intl.Collator('it', { numeric: true, sensitivity: 'base' });
 const label = node => node.label ?? node.name;
@@ -27,6 +27,7 @@ export function createGraphView(model, descriptions) {
   function connections(nodes, mode, references) {
     const visible = new Set(nodes);
     const result = new Map(nodes.map(node => [node, new Set()]));
+    if (!nodes.length) return result;
     function representative(node) {
       while (node && !visible.has(node)) node = parent(node, mode);
       return node;
@@ -135,4 +136,3 @@ function orderByCalls(edges) {
   }
   return ordered;
 }
-

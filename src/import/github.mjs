@@ -1,7 +1,6 @@
-import { isSource } from './analysis.mjs';
+import { isSource, withinSourceLimits } from './source-files.mjs';
 
 export const repositoryExample = 'https://github.com/JosephDoUrden/Book-Store-Project';
-const maximumFileBytes = 300_000;
 
 export function repositoryAddress(input) {
   let url;
@@ -36,13 +35,7 @@ export async function readRepository(address, signal, fetcher = fetch, cached) {
   const source = tree.tree.filter(item => item.type === 'blob' && /^100(?:644|755)$/.test(item.mode)
     && Number.isSafeInteger(item.size) && item.size >= 0
     && typeof item.path === 'string' && item.path.split('/').every(part => part && !/[\\\u0000-\u001f]/.test(part)) && isSource(item.path));
-  const chosen = [];
-  let bytes = 0;
-  for (const entry of source) {
-    if (chosen.length >= 250 || entry.size > maximumFileBytes || bytes + entry.size > 5_000_000) continue;
-    chosen.push(entry);
-    bytes += entry.size;
-  }
+  const chosen = withinSourceLimits(source);
   if (!chosen.length) throw new Error('La repo non contiene sorgenti JavaScript, TypeScript o Svelte entro i limiti di importazione.');
   const prefix = 'https://raw.githubusercontent.com/' + owner + '/' + repo + '/' + commit.sha + '/';
   const files = [];
@@ -57,4 +50,3 @@ export async function readRepository(address, signal, fetcher = fetch, cached) {
   }
   return { name: owner + '/' + repo, sha: commit.sha, files, omitted: source.length - files.length, truncated: tree.truncated === true };
 }
-

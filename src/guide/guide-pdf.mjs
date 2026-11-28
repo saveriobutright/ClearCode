@@ -49,7 +49,7 @@ function wrap(text, maxWidth, measure, preserveLines) {
   return lines;
 }
 
-export function buildGuidePdf(blocks, measure) {
+function buildGuidePdf(blocks, measure) {
   const content = [];
   let stream = [];
   let y = 0;
@@ -143,4 +143,3 @@ export function downloadGuidePdf(report, filename) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-

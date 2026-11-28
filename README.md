@@ -1,36 +1,76 @@
-# Codice in chiaro
+# ClearCode
 
-Strumento locale per studiare progetti JavaScript, TypeScript e Svelte. All'avvio si apre una demo sulle prenotazioni. Usa **Apri cartella** per analizzare i tuoi sorgenti oppure **Importa GitHub** per leggere una repo pubblica dal suo link.
+**Explore an unfamiliar JavaScript, TypeScript, or Svelte codebase from the project overview down to the source.**
 
-## Avvio
+[![Status: Early development][status-badge]][status-link]
+[![Node.js: 22+][node-badge]][quick-start-link]
+[![Analysis: Local][analysis-badge]][privacy-link]
 
-Richiede Node.js 22 o successivo.
+ClearCode turns a local folder or a public GitHub repository into an interactive 3D graph. Start with a high-level map, follow an operation across files, then open the source with notes tied to individual lines. Use the built-in exercises to try a small function in isolation, or export the current guide as a PDF.
 
-```powershell
-npm.cmd install
-npm.cmd start
+[Quick start](#quick-start) · [What you can do](#what-you-can-do) · [How it works](#how-it-works)
+
+![ClearCode showing the reservation demo, with an interactive project graph and a project inspection panel](assets/clearcode-demo.png)
+
+*The built-in reservation demo. The interface currently uses Italian labels and displays the name “Codice in chiaro.”*
+
+## Quick start
+
+**Requirements:** Node.js 22 or newer, npm, and a recent Chromium-based browser such as Chrome, Edge, or Brave.
+
+```sh
+git clone https://github.com/saveriobutright/ClearCode.git
+cd ClearCode
+npm ci
+npm start
 ```
 
-Apri http://127.0.0.1:4173. Il server ascolta sull'interfaccia locale. Dopo l'installazione delle dipendenze, l'app funziona senza connessione.
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173/) to explore the built-in demo.
 
-## Cosa puoi provare
+- **Local project:** Select **Apri cartella** and choose the project folder.
+- **Public repository:** Select **Importa da GitHub** and paste a repository URL. To try a real codebase, use [Book Store Project](https://github.com/JosephDoUrden/Book-Store-Project) and select its create or delete book operation.
 
-- Ruota e ingrandisci il grafo 3D. Le frecce piene indicano chiamate, quelle tratteggiate indicano import o riferimenti di tipo.
-- In **Generale** parti dai concetti e dalle aree dedotte dal sorgente. In **Specifica** vedi subito i nomi dei file. Apri poi una funzione per leggere note collegate alle righe.
-- Nei file di test, i nodi usano il titolo scritto nel caso di prova. Se un test chiama una funzione indicizzata, puoi navigare in entrambe le direzioni.
-- Il banco di prova interpreta localmente un sottoinsieme di istruzioni. Se riconosce un confronto con argomenti e risultato espliciti nei test esistenti, lo propone come caso di partenza. Puoi modificare i valori e il corpo della funzione e leggere i rami seguiti.
-- Usa **Operazione** per isolare un flusso. L’azzurro indica la richiesta e l’arancione la risposta. Il selettore è sincronizzato con **Apri guida**.
-- Usa **Esporta PDF** nella guida per scaricare il documento della vista selezionata. Il menu resta interattivo nella guida web.
-- Apri **Comandi** con **Ctrl+K** o **⌘K**. Usa **Alt+G** per GitHub, **Alt+O** per una cartella e **Alt+←** per risalire nel grafo. Se il grafo ha il focus, le frecce ruotano e i tasti **+**, **−**, **0** controllano lo zoom.
-- Selezionando un nodo, i suoi elementi si aprono nel pannello laterale. Usa **Esplora sottografo** per cambiare la vista del grafo.
+On Windows, if PowerShell blocks the npm script shim, use `npm.cmd ci` and `npm.cmd start`.
 
-## Limiti
+## What you can do
 
-L'analisi statica usa il compilatore TypeScript e indicizza gli script dei componenti Svelte. I flussi HTTP riconoscono rotte Express in forma diretta e richieste Axios o fetch con percorsi ricostruibili dal sorgente. Il collegamento tra frontend e backend si basa su metodo e percorso. Quando non vengono trovate rotte, il programma prova a individuare operazioni dalle funzioni di ingresso. I nomi e le note sono dedotti con regole locali. Rust, le chiamate dinamiche, gli alias di compilazione personalizzati e le dipendenze esterne possono restare fuori dal grafo. Il prototipo usa fino a 250 sorgenti, 300 kB per file e 5 MB complessivi.
+| Feature | What it gives you |
+| --- | --- |
+| **3D project graph** | Rotate and zoom. Switch between inferred project areas in **Generale** and actual files in **Specifica**. Expand a node in the side panel or open its subgraph. |
+| **Operation explorer** | Follow detected calls and imports. Isolate an HTTP operation to see its request path and inferred response path. |
+| **Source inspection** | Inspect source lines, inferred explanations, callers, and recognized test cases. |
+| **Interactive exercises** | Change inputs or edit a supported function in isolation and see which branches it takes. |
+| **Guides and PDF export** | Read a project overview or an operation-specific guide and download the current view as a PDF. |
 
-Il banco di prova non avvia il progetto o la suite di test. Supporta alcune funzioni isolate e un insieme controllato di operazioni, con limiti di memoria e passaggi a livello di interpretazione. I file locali sono letti nel browser e non vengono inviati a servizi esterni. L'import da link scarica i sorgenti da GitHub e li analizza sul dispositivo. Per le repo private usa una copia locale e **Apri cartella**.
+**Keyboard shortcuts:** `Ctrl+K` or `Cmd+K` opens the command palette. `Alt+G` opens GitHub import, `Alt+O` opens the folder picker, and `Alt+←` moves up one level in the graph.
 
-## Repo di esempio
+## How it works
 
-[Book Store Project](https://github.com/JosephDoUrden/Book-Store-Project) è un progetto pubblico con React, Express e MongoDB. Nella lista delle operazioni scegli **Crea · /books** o **Elimina · /books/:id** per confrontare i flussi.
+A loopback HTTP server serves the application. A Web Worker analyzes imported files in the browser with the TypeScript compiler and the Svelte parser. The graph and guide use the same analysis model.
 
+| Path | Responsibility |
+| --- | --- |
+| [`src/analysis/`](src/analysis/) | Source parsing, call and operation discovery, and the exercise interpreter |
+| [`src/graph/`](src/graph/) | Graph model, layout, and canvas rendering |
+| [`src/guide/`](src/guide/) | Project and operation reports, plus PDF export |
+| [`src/import/`](src/import/) | Local folder and GitHub imports |
+| [`src/ui/`](src/ui/) | Application shell, inspector, controls, styles, and built-in demo |
+| [`server.mjs`](server.mjs) | Local HTTP server |
+
+## Privacy and network
+
+Local source files stay in the browser. Once dependencies are installed, the demo and local folder imports work offline. Public repository imports download source files from GitHub and analyze them on your device. To inspect a private repository, import a local checkout with **Apri cartella**.
+
+## Current limitations
+
+- ClearCode builds a map from **static analysis**. Dynamic calls, custom module aliases, and some external dependencies may be missing from the graph.
+- HTTP flow detection covers directly declared Express routes and recognizable Axios or fetch requests. Frontend-to-backend matches use the HTTP method and path.
+- The exercise interpreter supports a subset of JavaScript and TypeScript. It evaluates isolated examples rather than launching the imported application or running its test suite.
+- Imports accept up to **250 source files**, **300 kB per file**, and **5 MB in total**.
+
+[status-badge]: https://img.shields.io/badge/status-early%20development-E8392B?style=flat-square
+[node-badge]: https://img.shields.io/badge/Node.js-22%2B-0F372B?style=flat-square&logo=nodedotjs&logoColor=white
+[analysis-badge]: https://img.shields.io/badge/analysis-local-0F372B?style=flat-square
+[status-link]: #current-limitations
+[quick-start-link]: #quick-start
+[privacy-link]: #privacy-and-network
