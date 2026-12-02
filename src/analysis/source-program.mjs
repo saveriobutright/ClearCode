@@ -2,6 +2,7 @@ export function createSourceProgram(ts, files, parseSvelte) {
   const originals = new Map();
   const paths = new Map();
   const warnings = [];
+  const templates = new Map();
   for (const file of files) {
     let virtual = '/' + file.path;
     let code = file.text;
@@ -9,6 +10,7 @@ export function createSourceProgram(ts, files, parseSvelte) {
       virtual += '.ts';
       try {
         const component = parseSvelte(file.text, { modern: true });
+        templates.set(virtual, component.fragment);
         const scripts = [component.instance, component.module].filter(Boolean).sort((a, b) => a.start - b.start);
         let end = 0;
         code = '';
@@ -54,5 +56,5 @@ export function createSourceProgram(ts, files, parseSvelte) {
   }
   host.resolveModuleNames = (names, containing) => names.map(name => resolve(name, containing));
   const program = ts.createProgram([...paths.keys()], options, host);
-  return { program, originals, warnings, resolve };
+  return { program, originals, warnings, resolve, templates };
 }

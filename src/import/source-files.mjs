@@ -4,6 +4,12 @@ export function isSource(path) {
 }
 
 
+export function isProjectReadme(path) {
+  return /^readme\.(?:md|markdown|txt)$/i.test(path);
+}
+
+export const readmeByteLimit = 64_000;
+
 export function withinSourceLimits(files) {
   const selected = [];
   let bytes = 0;

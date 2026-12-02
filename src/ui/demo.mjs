@@ -36,11 +36,11 @@ const explanations = {
 };
 
 export const steps = [
-  ['inviaRichiesta', 'L’utente chiede tre posti.'],
-  ['creaPrenotazione', 'Il servizio riceve la richiesta.'],
-  ['leggiPosti', 'Il servizio legge la disponibilità e ottiene due posti.'],
-  ['verificaDisponibilita', 'Il confronto 2 ≥ 3 è falso.'],
-  ['creaPrenotazione', 'Il servizio restituisce “Posti insufficienti”.'],
+  ['inviaRichiesta', 'L’utente chiede tre posti.', 4],
+  ['creaPrenotazione', 'Il servizio riceve la richiesta e legge la disponibilità.', 5],
+  ['leggiPosti', 'La lettura restituisce due posti disponibili.', 2],
+  ['verificaDisponibilita', 'Due posti disponibili non bastano per una richiesta di tre.', 2],
+  ['creaPrenotazione', 'Il servizio restituisce “Posti insufficienti”.', 7],
 ];
 
 export function explanation(node, sample) {

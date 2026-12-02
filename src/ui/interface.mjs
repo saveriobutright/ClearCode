@@ -4,7 +4,7 @@ const themePreference = 'codice-in-chiaro.theme';
 let themeTransition, requestedTheme;
 
 export function installDialogs() {
-  for (const dialog of document.querySelectorAll('dialog')) {
+  for (const dialog of document.querySelectorAll('dialog:has([data-close])')) {
     dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', event => {
       if (event.target !== dialog) return;
@@ -171,12 +171,13 @@ export function installCommandMenu(getCommands) {
   });
   $('#command-trigger').addEventListener('click', open);
   document.addEventListener('keydown', event => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !$('#github').open) {
+    const active = $('dialog[open]');
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && (!active || active === dialog)) {
       event.preventDefault();
       if (dialog.open) dialog.close();
       else open();
     }
-    if (event.altKey && !event.ctrlKey && !event.metaKey && !dialog.open && !$('#github').open && !event.target.closest('input, textarea, select, [contenteditable]')) {
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !active && !event.target.closest('input, textarea, select, [contenteditable]')) {
       const command = getCommands().find(item => item.key === event.key.toLowerCase());
       if (command) { event.preventDefault(); command.run(); }
     }

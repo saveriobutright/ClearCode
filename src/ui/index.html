@@ -53,10 +53,7 @@
           <nav id="crumbs" aria-label="Posizione nel progetto"></nav>
         </div>
         <div class="map-controls">
-          <div class="view-switch" role="group" aria-label="Visualizzazione del grafo">
-            <button type="button" data-graph-mode="general" aria-pressed="true">Generale</button>
-            <button type="button" data-graph-mode="specific" aria-pressed="false">Specifica</button>
-          </div>
+          <button id="edit-view" type="button" aria-haspopup="dialog">Modifica visualizzazione</button>
         </div>
       </div>
       <div class="graph-stage">
@@ -90,6 +87,63 @@
     <article id="report"></article>
   </section>
 </main>
+
+<dialog id="graph-settings" aria-labelledby="graph-settings-title">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <div class="dialog-heading">
+    <h2 id="graph-settings-title">Visualizzazione del grafo</h2>
+    <button type="button" class="dialog-close" data-close aria-label="Chiudi impostazioni">×</button>
+  </div>
+  <form id="graph-settings-form">
+    <label for="graph-detail">Livello di dettaglio</label>
+    <select id="graph-detail" name="detail">
+      <option value="general">Generale · per concetti</option>
+      <option value="specific">Specifica · per file</option>
+    </select>
+    <label for="graph-links">Collegamenti</label>
+    <select id="graph-links" name="links">
+      <option value="areas">Solo macroaree</option>
+      <option value="components">Solo componenti</option>
+      <option value="both">Macroaree e componenti</option>
+    </select>
+    <div class="import-controls">
+      <button class="quiet" type="button" id="cancel-view">Annulla</button>
+      <button class="primary" type="submit">Applica</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="journey" aria-labelledby="journey-title">
+  <canvas id="journey-graph" tabindex="0" aria-label="Grafo tridimensionale del percorso"></canvas>
+  <header class="journey-header">
+    <h2 id="journey-title" tabindex="-1">Percorso di una prenotazione</h2>
+    <div class="journey-actions">
+      <label id="journey-variant-field" class="journey-variant" hidden>Esito
+        <select id="journey-variant"></select>
+      </label>
+      <button id="journey-overview" type="button">Vista d’insieme</button>
+      <button id="journey-back" type="button" hidden>Torna al percorso precedente</button>
+      <button id="journey-close" type="button" autofocus>Chiudi percorso</button>
+    </div>
+  </header>
+  <section class="journey-panel" aria-labelledby="journey-action">
+    <div class="journey-details" aria-live="polite">
+      <p class="journey-progress" id="journey-progress"></p>
+      <h3 id="journey-action"></h3>
+      <p id="journey-location"></p>
+      <p id="journey-link"></p>
+      <div id="journey-related" hidden></div>
+    </div>
+    <div class="journey-source">
+      <p id="journey-file"></p>
+      <pre class="code" id="journey-code" tabindex="0" aria-label="Codice del passaggio"></pre>
+    </div>
+    <nav class="journey-actions journey-navigation" aria-label="Passaggi del percorso">
+      <button id="journey-prev" type="button">Indietro</button>
+      <button class="primary" id="journey-next" type="button">Avanti</button>
+    </nav>
+  </section>
+</dialog>
 
 <dialog id="github" aria-labelledby="github-title">
   <div class="sheet-grip" aria-hidden="true"></div>

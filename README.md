@@ -39,7 +39,8 @@ On Windows, if PowerShell blocks the npm script shim, use `npm.cmd ci` and `npm.
 | Feature | What it gives you |
 | --- | --- |
 | **3D project graph** | Rotate and zoom. Switch between inferred project areas in **Generale** and actual files in **Specifica**. Expand a node in the side panel or open its subgraph. |
-| **Operation explorer** | Follow detected calls and imports. Isolate an HTTP operation to see its request path and inferred response path. |
+| **Operation explorer** | Follow an HTTP operation from recognized React events through Express routes to the response and client promise handlers. **Segui il percorso** reveals links one step at a time and offers separately detected outcomes. Select **Segui da qui** on any indexed function to start a trace there. |
+| **README context** | Show a project description from the root README and attach documentation to resolved operations when endpoints or screen captions match. |
 | **Source inspection** | Inspect source lines, inferred explanations, callers, and recognized test cases. |
 | **Interactive exercises** | Change inputs or edit a supported function in isolation and see which branches it takes. |
 | **Guides and PDF export** | Read a project overview or an operation-specific guide and download the current view as a PDF. |
@@ -79,7 +80,8 @@ Local source files stay in the browser. Once dependencies are installed, the dem
 ## Current limitations
 
 - ClearCode builds a map from **static analysis**. Dynamic calls, custom module aliases, and some external dependencies may be missing from the graph.
-- HTTP flow detection covers directly declared Express routes and recognizable Axios or fetch requests. Frontend-to-backend matches use the HTTP method and path.
+- HTTP flow detection follows statically resolved frontend calls to Axios or fetch and links them to directly declared Express routes by method and path. Axios instances with a static base URL are supported across local imports. Relative URLs with a runtime-only base URL remain unresolved.
+- README context is optional and limited to 64 kB. It provides labels and references for operations supported by source evidence.
 - The exercise interpreter supports a subset of JavaScript and TypeScript. It evaluates isolated examples rather than launching the imported application or running its test suite.
 - Imports accept up to **250 source files**, **300 kB per file**, and **5 MB in total**.
 

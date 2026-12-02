@@ -2,10 +2,12 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const cellWidth = 2.3;
 const rowHeight = .64;
 const gap = .86;
+const edgeDrawDuration = 1650;
 
-export function createScene(canvas, select) {
+export function createScene(canvas, select, { centerY = .5, overviewZoom = 1 } = {}) {
   const ctx = canvas.getContext('2d');
-  let items = [], links = [], regions = [], hitAreas = [], focused;
+  let items = [], links = [], regions = [], hitAreas = [], focused, guide, edgeFrame;
+  let positions = new Map();
   let layoutWidth = 1, layoutHeight = 1, cameraDistance = 14;
   let yaw, pitch, zoom, panX, panY, pointer, animation, settleTimer;
   let palette, colors;
@@ -26,28 +28,31 @@ export function createScene(canvas, select) {
   }
   function interrupt() {
     cancelAnimationFrame(animation);
+    animation = undefined;
     clearTimeout(settleTimer);
   }
   function reset() {
     interrupt();
     yaw = .17;
     pitch = -.17;
-    zoom = 1;
+    zoom = overviewZoom;
     panX = 0;
     panY = 0;
     draw();
   }
 
-  function set(layout) {
+  function set(layout, { showLinks = true } = {}) {
     items = [];
     regions = [];
-    const positions = new Map();
+    positions = new Map();
+    stopGuide();
+    if (!showLinks) guide = { visible: new Set(), active: new Map() };
     function grid(nodes, columns, x, z, colorIndex) {
       const rows = Math.ceil(nodes.length / columns);
       nodes.forEach((node, i) => {
         const row = Math.floor(i / columns);
         const count = Math.min(columns, nodes.length - row * columns);
-        const item = { node, colorIndex, color: palette[colorIndex], z, size: cellWidth,
+        const item = { node, label: layout.labels?.get(node) ?? node.label ?? node.name, colorIndex, color: palette[colorIndex], z, size: cellWidth,
           x: x + (i % columns - (count - 1) / 2) * cellWidth,
           y: ((rows - 1) / 2 - row) * rowHeight };
         items.push(item);
@@ -58,7 +63,7 @@ export function createScene(canvas, select) {
     if (layout.regions.length) {
       const boxes = layout.regions.map(({ area, nodes }) => {
         const columns = Math.max(1, Math.ceil(Math.sqrt(nodes.length / 4)));
-        return { node: area, nodes, columns, w: columns * cellWidth + .18,
+        return { node: area, label: layout.labels?.get(area) ?? area.label ?? area.name, nodes, columns, w: columns * cellWidth + .18,
           h: Math.max(1.45, Math.ceil(nodes.length / columns) * rowHeight + .4), d: .66 };
       });
       layoutWidth = boxes.reduce((total, box) => total + box.w + gap, -gap);
@@ -76,12 +81,14 @@ export function createScene(canvas, select) {
       layoutWidth = columns * cellWidth;
       layoutHeight = grid(layout.nodes, columns, 0, 0, 0) + .8;
     }
-    links = [...layout.edges].flatMap(([source, targets]) =>
-      [...targets].map(target => ({ from: positions.get(source), to: positions.get(target),
-        reciprocal: layout.edges.get(target).has(source), imported: !layout.callEdges.get(source).has(target),
-        phase: layout.responseEdges ? 'request' : undefined })));
-    if (layout.responseEdges) {
-      for (const [source, targets] of layout.responseEdges) {
+    links = [];
+    for (const { edges, callEdges, responseEdges } of [layout, layout.componentLinks].filter(Boolean)) {
+      for (const [source, targets] of edges) {
+        for (const target of targets) links.push({ from: positions.get(source), to: positions.get(target),
+          reciprocal: edges.get(target).has(source), imported: !callEdges.get(source).has(target),
+          phase: responseEdges ? 'request' : undefined });
+      }
+      for (const [source, targets] of responseEdges ?? []) {
         for (const target of targets) links.push({ from: positions.get(source), to: positions.get(target), phase: 'response' });
       }
     }
@@ -89,9 +96,29 @@ export function createScene(canvas, select) {
     reset();
   }
 
+  function baseScale(width, height) {
+    return Math.max(1, Math.min((width - 40) / (layoutWidth + .75), (height - 24) / layoutHeight, 115));
+  }
+  function projection(scale) {
+    const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
+    const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
+    return ({ x, y, z }) => {
+      const turnX = x * cosYaw - z * sinYaw;
+      const turnZ = x * sinYaw + z * cosYaw;
+      const turnY = y * cosPitch - turnZ * sinPitch;
+      const depth = y * sinPitch + turnZ * cosPitch;
+      const perspective = cameraDistance / (cameraDistance + depth);
+      return { x: turnX * scale * perspective, y: -turnY * scale * perspective, depth, perspective };
+    };
+  }
   function draw() {
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
+    if (guide?.active.size) {
+      const now = performance.now();
+      if (!document.hidden && guide.lastFrame !== undefined) guide.elapsed += Math.min(50, now - guide.lastFrame);
+      guide.lastFrame = now;
+    }
     const density = Math.min(devicePixelRatio || 1, 2);
     if (canvas.width !== Math.round(width * density) || canvas.height !== Math.round(height * density)) {
       canvas.width = Math.round(width * density);
@@ -99,17 +126,11 @@ export function createScene(canvas, select) {
     }
     ctx.setTransform(density, 0, 0, density, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const scale = Math.min((width - 40) / (layoutWidth + .75), (height - 24) / layoutHeight, 115) * zoom;
-    const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
-    const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
-    function project({ x, y, z }) {
-      const turnX = x * cosYaw - z * sinYaw;
-      const turnZ = x * sinYaw + z * cosYaw;
-      const turnY = y * cosPitch - turnZ * sinPitch;
-      const depth = y * sinPitch + turnZ * cosPitch;
-      const perspective = cameraDistance / (cameraDistance + depth);
-      return { x: width / 2 + panX + turnX * scale * perspective,
-        y: height / 2 + panY - turnY * scale * perspective, depth, perspective };
+    const scale = baseScale(width, height) * zoom;
+    const rotate = projection(scale);
+    function project(point) {
+      const projected = rotate(point);
+      return { ...projected, x: projected.x + width / 2 + panX, y: projected.y + height * centerY + panY };
     }
     function segment(a, b) {
       ctx.moveTo(a.x, a.y);
@@ -166,38 +187,72 @@ export function createScene(canvas, select) {
       ctx.stroke();
       ctx.setLineDash([]);
       const anchor = project({ ...box, y: box.h / 2 + .26 });
-      const label = text(anchor, box.node.label ?? box.node.name, box.color, 'bold 14px Segoe UI', Math.max(22, box.w * scale));
+      const label = text(anchor, box.label, box.color, 'bold 14px Segoe UI', Math.max(22, box.w * scale));
       hitAreas.push({ ...anchor, rx: label.rx, ry: 12, node: box.node });
     }
-    for (const { from, to, reciprocal, imported, phase } of links) {
-      const boxes = Boolean(from.w);
+    for (const link of links) {
+      if (guide && !guide.visible.has(link)) continue;
+      const { from, to, reciprocal, imported, phase } = link;
+      const active = guide?.active.has(link);
+      const elapsed = active ? guide.elapsed - guide.active.get(link) : 0;
+      const progress = active ? clamp(elapsed / edgeDrawDuration, 0, 1) : 1;
+      if (progress === 0) continue;
+      const boxes = Boolean(from.w && to.w);
       const direction = Math.sign(to.x - from.x) || 1;
-      const a = project(boxes ? { ...from, x: from.x + direction * from.w / 2 } : from);
-      const b = project(boxes ? { ...to, x: to.x - direction * to.w / 2 } : to);
-      const angle = Math.atan2(b.y - a.y, b.x - a.x);
-      const bend = boxes && Math.abs(to.x - from.x) - (from.w + to.w) / 2 > gap + .15;
-      const offset = phase === 'response' ? -Math.min(78, scale * (bend ? 1.15 : .58)) : bend ? Math.min(85, scale * (layoutHeight * .48)) : reciprocal ? 12 : 0;
-      const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - offset * (direction < 0 && reciprocal ? -1 : 1) };
-      const terminal = Math.atan2(b.y - middle.y, b.x - middle.x);
-      const clearance = boxes ? 3 : 10;
-      const tip = { x: b.x - Math.cos(terminal) * clearance, y: b.y - Math.sin(terminal) * clearance };
-      ctx.strokeStyle = phase === 'request' ? colors.request : phase === 'response' ? colors.response : colors.edge;
-      ctx.lineWidth = phase ? 1.7 : 1;
+      const a = project(from.w ? { ...from, x: from.x + direction * from.w / 2, y: from.y + (boxes ? from.h * .29 : 0) } : from);
+      const b = project(to.w ? { ...to, x: to.x - direction * to.w / 2, y: to.y + (boxes ? to.h * .29 : 0) } : to);
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      if (length < 2) continue;
+      const bend = clamp(length * (phase === 'response' || reciprocal ? .23 : .18), 13, boxes ? 105 : 96);
+      const middle = { x: (a.x + b.x) / 2 + (b.y - a.y) / length * bend,
+        y: (a.y + b.y) / 2 - (b.x - a.x) / length * bend };
+      const angleAt = (start, end) => Math.atan2(end.y - start.y, end.x - start.x);
+      const inset = (point, distance, angle) => ({ x: point.x + distance * Math.cos(angle), y: point.y + distance * Math.sin(angle) });
+      const interpolate = (start, end, t) => ({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t });
+      const start = inset(a, from.w ? 0 : Math.min(8, length / 5), angleAt(a, middle));
+      const end = inset(b, to.w ? 3 : -Math.min(10, length / 5), angleAt(middle, b));
+      const currentControl = interpolate(start, middle, progress);
+      const tip = interpolate(currentControl, interpolate(middle, end, progress), progress);
+      const terminal = angleAt(currentControl, tip);
+      ctx.strokeStyle = active ? '#ffe19a' : phase === 'request' ? colors.request : phase === 'response' ? colors.response : colors.edge;
+      ctx.lineWidth = active ? 3.6 : phase ? 1.9 : 1.2;
+      if (active) {
+        ctx.shadowColor = '#ffe19a';
+        ctx.shadowBlur = 13;
+      }
       if (imported) ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.quadraticCurveTo(middle.x, middle.y, tip.x, tip.y);
-      for (const wing of [-.55, .55]) segment(tip, {
-        x: tip.x - Math.cos((offset ? terminal : angle) + wing) * 8,
-        y: tip.y - Math.sin((offset ? terminal : angle) + wing) * 8,
-      });
-      ctx.stroke();
+      function strokeCurve() {
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.quadraticCurveTo(currentControl.x, currentControl.y, tip.x, tip.y);
+        ctx.stroke();
+      }
+      if (active && progress === 1 && !motion.matches) {
+        ctx.globalAlpha = .35;
+        strokeCurve();
+        ctx.globalAlpha = 1;
+        ctx.setLineDash([10, 7]);
+        ctx.lineDashOffset = -(elapsed - edgeDrawDuration) * .05;
+      }
+      strokeCurve();
       ctx.setLineDash([]);
+      ctx.lineDashOffset = 0;
+      const arrowSize = active ? Math.min(12, length * progress / 2) : 9;
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath();
+      ctx.moveTo(tip.x, tip.y);
+      for (const wing of [-.52, .52]) {
+        const point = inset(tip, -arrowSize, terminal + wing);
+        ctx.lineTo(point.x, point.y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.lineWidth = 1;
     }
     const points = items.map(item => ({ ...item, ...project(item) })).sort((a, b) => b.depth - a.depth);
     for (const point of points) {
-      const title = point.node.label ?? point.node.name;
+      const title = point.label;
       const radius = Math.max(2, Math.min(6, scale * .095)) * point.perspective;
       const labelPoint = { ...point, y: point.y + Math.min(16, radius + scale * .15) };
       const label = text(labelPoint, title, colors.ink, '12px Segoe UI',
@@ -291,6 +346,7 @@ export function createScene(canvas, select) {
       pitch = mix('pitch');
       draw();
       if (fraction < 1) animation = requestAnimationFrame(step);
+      else animation = undefined;
     }
     animation = requestAnimationFrame(step);
   }
@@ -300,10 +356,68 @@ export function createScene(canvas, select) {
     const next = resist(zoom * Math.exp(direction * .15), .45, 8);
     const ratio = next / zoom;
     panX += ((originX ?? width / 2) - width / 2 - panX) * (1 - ratio);
-    panY += ((originY ?? height / 2) - height / 2 - panY) * (1 - ratio);
+    panY += ((originY ?? height * centerY) - height * centerY - panY) * (1 - ratio);
     zoom = next;
     draw();
     settleTimer = setTimeout(settle, 115);
+  }
+  function stopGuide() {
+    cancelAnimationFrame(edgeFrame);
+    interrupt();
+    guide = undefined;
+  }
+  function travel(nodes, visible, active, { opening = false, revealed = [] } = {}) {
+    interrupt();
+    cancelAnimationFrame(edgeFrame);
+    const matches = (link, edge) => edge.from === link.from.node && edge.to === link.to.node && edge.phase === link.phase;
+    const started = performance.now();
+    const duration = opening ? 1100 : 1400 + 760 * Math.max(0, nodes.length - 1);
+    guide = { visible: new Set(links.filter(link => visible.some(edge => matches(link, edge)))), active: new Map(), elapsed: 0 };
+    for (const [index, edge] of active.entries()) {
+      const link = links.find(item => matches(item, edge));
+      if (!link || guide.active.has(link)) continue;
+      const wasRevealed = revealed.some(previous => matches(link, previous));
+      guide.active.set(link, wasRevealed ? -edgeDrawDuration : index * 950);
+    }
+    if (guide.active.size) {
+      const end = Math.max(...guide.active.values()) + edgeDrawDuration;
+      function animateEdges() {
+        if (animation === undefined) draw();
+        if (guide.elapsed < end || !motion.matches) edgeFrame = requestAnimationFrame(animateEdges);
+      }
+      edgeFrame = requestAnimationFrame(animateEdges);
+    }
+    focused = nodes.at(-1);
+    const { width, height } = canvas.getBoundingClientRect();
+    const destinationZoom = overviewZoom * (width < 700 ? 1.08 : 1.17);
+    const project = projection(baseScale(width, height) * destinationZoom);
+    const bounds = regions.flatMap(region => [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z => project({
+      x: region.x + x * region.w / 2, y: y * region.h / 2, z: z * region.d / 2,
+    }).x))));
+    const left = bounds.length ? 16 - width / 2 - Math.min(...bounds) : -width * .14;
+    const right = bounds.length ? width / 2 - 16 - Math.max(...bounds) : width * .14;
+    const waypoints = [{ x: panX, y: panY }, ...nodes.filter(node => positions.has(node)).map(node => {
+      const point = project(positions.get(node));
+      return { x: left <= right ? clamp(-point.x * .65, left, right) : (left + right) / 2,
+        y: clamp(-point.y, -height * .14, height * .14) };
+    })];
+    if (waypoints.length < 2) { draw(); return; }
+    const zoomFrom = zoom;
+    const ease = t => t ** 3 * (10 - 15 * t + 6 * t ** 2);
+    function advance(now) {
+      const progress = motion.matches ? 1 : clamp((now - started) / duration, 0, 1);
+      const span = (waypoints.length - 1) * progress;
+      const index = Math.min(waypoints.length - 2, Math.floor(span));
+      const fraction = ease(span - index);
+      const before = waypoints[index], after = waypoints[index + 1];
+      panX = before.x + (after.x - before.x) * fraction;
+      panY = before.y + (after.y - before.y) * fraction;
+      zoom = zoomFrom + (destinationZoom - zoomFrom) * ease(progress);
+      draw();
+      if (progress < 1) animation = requestAnimationFrame(advance);
+      else animation = undefined;
+    }
+    advance(started);
   }
   canvas.addEventListener('pointercancel', () => { pointer = undefined; settle(); });
   canvas.addEventListener('wheel', event => {
@@ -324,6 +438,6 @@ export function createScene(canvas, select) {
     } else return;
     event.preventDefault();
   });
-  return { reset, set, zoomBy, focus(node) { focused = node; draw(); } };
+  return { reset, set, zoomBy, travel, stopGuide, focus(node) { focused = node; draw(); } };
 }
 

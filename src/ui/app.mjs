@@ -5,19 +5,22 @@ import { createGraphView } from '../graph/graph-view.mjs';
 import { downloadGuidePdf } from '../guide/guide-pdf.mjs';
 import { renderReport } from '../guide/report.mjs';
 import { createProjectImporter } from '../import/project-importer.mjs';
-import { demo, demoConcepts, steps } from './demo.mjs';
+import { demo, demoConcepts } from './demo.mjs';
+import { createJourney } from './booking-journey.mjs';
 import { $, button, el } from './dom.mjs';
 import { renderDemoExercise } from './exercise-panel.mjs';
 import { renderInspector } from './inspector.mjs';
-import { changeTheme, installCommandMenu, installDialogs, installTheme, toast } from './interface.mjs';
+import { changeTheme, installCommandMenu, installDialogs, installTheme, openDialog, toast } from './interface.mjs';
 
 if (document.readyState === 'loading') {
   await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
 }
 const ts = globalThis.ts;
 const scene = createScene($('#graph'), inspectFromMap);
-let model, view, name, sample, scope, layout, selection, selectedLine, traceIndex;
+const journey = createJourney();
+let model, view, name, sample, scope, layout, selection, selectedLine;
 let mode = 'general';
+let linkMode = 'components';
 let operations = [], operation;
 
 function loadProject({ title, model: result, isDemo = false, omitted = 0, warnings = [], preserve = false }) {
@@ -26,15 +29,12 @@ function loadProject({ title, model: result, isDemo = false, omitted = 0, warnin
   const previousScope = preserve ? scope : undefined;
   const previousLine = preserve ? selectedLine : undefined;
   model = result;
-  view = createGraphView(result, isDemo ? demoConcepts : new Map());
   name = title;
   sample = isDemo;
-  if (!preserve) mode = 'general';
-  updateModeControls();
   operations = discoverOperations(model, sample);
+  view = createGraphView(result, isDemo ? demoConcepts : new Map(), operations);
   operation = operations.find(item => item.id === previous);
   updateOperationControls(true);
-  traceIndex = undefined;
   $('#project').textContent = name;
   $('#scope').textContent = sample ? 'Progetto di esempio' : 'Progetto importato';
   renderProjectStatus(omitted, warnings);
@@ -45,7 +45,7 @@ function loadProject({ title, model: result, isDemo = false, omitted = 0, warnin
   const context = remap(previousScope);
   if (node && context && (!previous || operation)) {
     scope = context;
-    layout = view.layout(scope, mode, operation);
+    layout = view.layout(scope, mode, operation, linkMode);
     scene.set(layout);
     open(node, previousLine ? Math.min(previousLine, node.end ?? previousLine) : undefined, true);
   } else open(model.root);
@@ -94,54 +94,50 @@ function inspect(node) {
 function open(node, line, keepScope = false) {
   selection = node;
   selectedLine = line;
-  const nextScope = node.kind === 'function' && !node.children.length ? view.parent(node, mode) : node;
+  const nextScope = operation ? model.root : node.kind === 'function' && !node.children.length ? view.parent(node, mode) : node;
   if (!keepScope && nextScope !== scope) {
     scope = nextScope;
-    layout = view.layout(scope, mode, operation);
+    layout = view.layout(scope, mode, operation, linkMode);
     scene.set(layout);
   }
   scene.focus(node);
   $('#graph-empty').hidden = layout.nodes.length > 0;
   const hierarchy = [];
-  for (let item = node; item; item = view.parent(item, mode)) hierarchy.unshift(item);
-  $('#crumbs').replaceChildren(...hierarchy.flatMap((item, index) => [
-    ...(index ? [el('span', '›', 'muted')] : []), button(item.label ?? item.name, () => item === model.root ? open(item) : inspect(item)),
+  for (let item = node; item; item = view.parent(item, mode)) {
+    const title = view.titleFor(item, mode, operation);
+    if (mode !== 'general' || hierarchy[0]?.title !== title) hierarchy.unshift({ item, title });
+  }
+  $('#crumbs').replaceChildren(...hierarchy.flatMap(({ item, title }, index) => [
+    ...(index ? [el('span', '›', 'muted')] : []), button(title, () => item === model.root ? open(item) : inspect(item)),
   ]));
   $('#nodes').replaceChildren(...layout.nodes.map(item => {
-    const control = button(item.label ?? item.name, () => inspectFromMap(item));
+    const control = button(layout.labels?.get(item) ?? item.label ?? item.name, () => inspectFromMap(item));
     if (item === node) control.setAttribute('aria-current', 'true');
     return control;
   }));
   renderInspector($('#inspector'), node, line, {
-    model, operation, mode, sample, ts, open, inspect, renderTrace, showGuide,
-    children: scope === node ? layout.nodes : node.children.length ? view.layout(node, mode, operation).nodes : [],
+    model, view, operation, mode, sample, ts, open, inspect, renderTrace, showGuide, followFrom,
+    children: scope === node ? layout.nodes : node.children.length ? view.layout(node, mode, operation, linkMode).nodes : [],
     inScope: scope === node,
   });
 }
 
+function followFrom(node) {
+  const [manual] = discoverOperations(model, sample, node);
+  if (operation?.id === manual.id) return;
+  operations = operations.filter(item => !item.id.startsWith('manual:'));
+  operations.push(manual);
+  updateOperationControls(true);
+  selectOperation(manual.id);
+  open(node, node.start);
+}
+
 function renderTrace(panel) {
-  if (traceIndex === undefined) {
-    panel.append(button('Segui una prenotazione', () => trace(0)));
-    return;
-  }
-  panel.append(el('p', (traceIndex + 1) + ' di ' + steps.length + ' · ' + steps[traceIndex][1]));
-  const controls = el('div', undefined, 'jump');
-  if (traceIndex > 0) controls.append(button('Indietro', () => trace(traceIndex - 1)));
-  if (traceIndex + 1 < steps.length) controls.append(button('Avanti', () => trace(traceIndex + 1)));
-  controls.append(button('Chiudi percorso', () => { traceIndex = undefined; open(model.root); }));
-  panel.append(controls);
-}
-
-function trace(index) {
-  traceIndex = index;
-  const node = model.nodes.find(item => item.name === steps[index][0]);
-  open(node, index === 4 ? node.start + 3 : node.start);
-}
-
-function updateModeControls() {
-  for (const control of document.querySelectorAll('[data-graph-mode]')) {
-    control.setAttribute('aria-pressed', String(control.dataset.graphMode === mode));
-  }
+  const current = sample ? operations.find(item => item.id === 'booking') : operation;
+  if (!current) return;
+  const control = button(sample ? 'Segui una prenotazione' : 'Segui il percorso', () => journey.open(model, view, current, mode, operations));
+  control.setAttribute('aria-haspopup', 'dialog');
+  panel.append(control);
 }
 
 function updateOperationControls(rebuild = false) {
@@ -150,7 +146,7 @@ function updateOperationControls(rebuild = false) {
       const overview = el('option', 'Tutte le operazioni');
       overview.value = '';
       select.replaceChildren(overview, ...operations.map(item => {
-        const option = el('option', item.title + (item.route ? ' · ' + item.route.split(' ')[0] : ''));
+        const option = el('option', item.title);
         option.value = item.id;
         return option;
       }));
@@ -173,7 +169,6 @@ function selectOperation(id, withUndo = false) {
     } });
   }
   updateOperationControls();
-  traceIndex = undefined;
   scope = undefined;
   open(model.root);
   if (!$('#guide').hidden) updateGuide();
@@ -201,17 +196,29 @@ function openDemo() {
   loadProject({ title: 'Prenotazione di posti', model: analyze(ts, demo), isDemo: true });
 }
 $('#demo').addEventListener('click', openDemo);
-for (const control of document.querySelectorAll('[data-graph-mode]')) {
-  control.addEventListener('click', () => {
-    if (!model || control.dataset.graphMode === mode) return;
-    mode = control.dataset.graphMode;
-    updateModeControls();
-    scope = undefined;
-    const node = mode === 'specific' && selection.kind === 'concept' ? selection.parent : selection;
-    open(node, selectedLine);
-    if (!$('#guide').hidden) updateGuide();
-  });
-}
+const settings = $('#graph-settings');
+const detail = $('#graph-detail');
+const links = $('#graph-links');
+$('#edit-view').addEventListener('click', () => {
+  if (!model) return;
+  detail.value = mode;
+  links.value = linkMode;
+  openDialog(settings, detail);
+});
+$('#cancel-view').addEventListener('click', () => settings.close());
+$('#graph-settings-form').addEventListener('submit', event => {
+  event.preventDefault();
+  settings.close();
+  if (mode === detail.value && linkMode === links.value) return;
+  mode = detail.value;
+  linkMode = links.value;
+  if (mode === 'specific' && scope.kind === 'concept') scope = scope.parent;
+  const node = mode === 'specific' && selection.kind === 'concept' ? selection.parent : selection;
+  layout = view.layout(scope, mode, operation, linkMode);
+  scene.set(layout);
+  open(node, selectedLine, true);
+  if (!$('#guide').hidden) updateGuide();
+});
 $('#reset').addEventListener('click', scene.reset);
 $('#zoom-out').addEventListener('click', () => scene.zoomBy(-1));
 $('#zoom-in').addEventListener('click', () => scene.zoomBy(1));

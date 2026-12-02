@@ -1,4 +1,4 @@
-import { isSource, withinSourceLimits } from './source-files.mjs';
+import { isProjectReadme, isSource, readmeByteLimit, withinSourceLimits } from './source-files.mjs';
 
 export const repositoryExample = 'https://github.com/JosephDoUrden/Book-Store-Project';
 
@@ -32,21 +32,25 @@ export async function readRepository(address, signal, fetcher = fetch, cached) {
   if (cached?.sha === commit.sha) return cached;
   const tree = await (await request(base + '/git/trees/' + commit.commit.tree.sha + '?recursive=1', signal, fetcher)).json();
   if (!Array.isArray(tree.tree)) throw new Error('GitHub non ha restituito l’elenco dei file.');
-  const source = tree.tree.filter(item => item.type === 'blob' && /^100(?:644|755)$/.test(item.mode)
+  const blobs = tree.tree.filter(item => item.type === 'blob' && /^100(?:644|755)$/.test(item.mode)
     && Number.isSafeInteger(item.size) && item.size >= 0
-    && typeof item.path === 'string' && item.path.split('/').every(part => part && !/[\\\u0000-\u001f]/.test(part)) && isSource(item.path));
+    && typeof item.path === 'string' && item.path.split('/').every(part => part && !/[\\\u0000-\u001f]/.test(part)));
+  const source = blobs.filter(item => isSource(item.path));
   const chosen = withinSourceLimits(source);
   if (!chosen.length) throw new Error('La repo non contiene sorgenti JavaScript, TypeScript o Svelte entro i limiti di importazione.');
   const prefix = 'https://raw.githubusercontent.com/' + owner + '/' + repo + '/' + commit.sha + '/';
+  async function download(entry) {
+    const response = await request(prefix + entry.path.split('/').map(encodeURIComponent).join('/'), signal, fetcher);
+    const data = await response.arrayBuffer();
+    if (data.byteLength !== entry.size) throw new Error('La dimensione di un file non corrisponde al commit.');
+    return { path: entry.path, text: new TextDecoder().decode(data) };
+  }
   const files = [];
   for (let index = 0; index < chosen.length; index += 8) {
-    const batch = await Promise.all(chosen.slice(index, index + 8).map(async entry => {
-      const response = await request(prefix + entry.path.split('/').map(encodeURIComponent).join('/'), signal, fetcher);
-      const data = await response.arrayBuffer();
-      if (data.byteLength !== entry.size) throw new Error('La dimensione di un sorgente non corrisponde al commit.');
-      return { path: entry.path, text: new TextDecoder().decode(data) };
-    }));
+    const batch = await Promise.all(chosen.slice(index, index + 8).map(download));
     files.push(...batch);
   }
-  return { name: owner + '/' + repo, sha: commit.sha, files, omitted: source.length - files.length, truncated: tree.truncated === true };
+  const readmeEntry = blobs.find(item => isProjectReadme(item.path) && item.size <= readmeByteLimit);
+  const readme = readmeEntry && await download(readmeEntry).catch(() => undefined);
+  return { name: owner + '/' + repo, sha: commit.sha, files, readme, omitted: source.length - files.length, truncated: tree.truncated === true };
 }

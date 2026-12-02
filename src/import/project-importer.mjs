@@ -1,7 +1,7 @@
 import { $ } from '../ui/dom.mjs';
 import { openDialog, toast } from '../ui/interface.mjs';
 import { readRepository, repositoryAddress, repositoryExample } from './github.mjs';
-import { isSource, withinSourceLimits } from './source-files.mjs';
+import { isProjectReadme, isSource, readmeByteLimit, withinSourceLimits } from './source-files.mjs';
 
 function setActivity(message) {
   const activity = $('#activity');
@@ -10,7 +10,7 @@ function setActivity(message) {
   $('.workspace').setAttribute('aria-busy', String(Boolean(message)));
 }
 
-function analyzeFiles(files, signal) {
+function analyzeFiles(files, readme, signal) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const worker = new Worker('/src/analysis/analyzer-worker.js');
@@ -26,7 +26,7 @@ function analyzeFiles(files, signal) {
       else finish(resolve, data.model);
     }, { once: true });
     worker.addEventListener('error', () => finish(reject, new Error('Impossibile avviare l’analisi in background.')), { once: true });
-    worker.postMessage(files);
+    worker.postMessage({ files, readme });
   });
 }
 
@@ -65,7 +65,10 @@ export function createProjectImporter(loadProject) {
           || !/\.js$/i.test(file.path));
       if (signal.aborted) return;
       if (!files.length) throw new Error('La selezione contiene solo script statici generati o di terze parti.');
-      const analyzed = await analyzeFiles(files, signal);
+      const readmeFile = selected.find(file => isProjectReadme(relative(file)) && file.size <= readmeByteLimit);
+      const readme = readmeFile && await readmeFile.text().then(text => ({ path: relative(readmeFile), text }), () => undefined);
+      if (signal.aborted) return;
+      const analyzed = await analyzeFiles(files, readme, signal);
       if (signal.aborted) return;
       activeRepo = undefined;
       const warnings = [];
@@ -110,7 +113,7 @@ export function createProjectImporter(loadProject) {
     try {
       const result = await readRepository(url, AbortSignal.any([signal, AbortSignal.timeout(30000)]), fetch, cached);
       if (signal.aborted || cached?.sha === result.sha) return;
-      const analyzed = await analyzeFiles(result.files, signal);
+      const analyzed = await analyzeFiles(result.files, result.readme, signal);
       if (signal.aborted) return;
       const { name, sha, omitted, truncated } = result;
       const entry = { name, sha, omitted, truncated, model: analyzed };
