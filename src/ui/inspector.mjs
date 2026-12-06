@@ -175,6 +175,7 @@ function renderNodeTree(panel, node, { children, inScope, inspect, open, root, t
     if (!node.path) panel.append(button('Torna alla panoramica', () => open(root)));
     return;
   }
+  if (inScope) return;
   const details = el('details', undefined, 'node-tree');
   details.open = true;
   const summary = el('summary', node === root ? 'Componenti del progetto' : 'Elementi contenuti');
@@ -193,5 +194,5 @@ function renderNodeTree(panel, node, { children, inScope, inspect, open, root, t
   }
   details.append(summary, list);
   panel.append(details);
-  if (node !== root && !inScope) panel.append(button('Esplora sottografo', () => open(node)));
+  if (node !== root) panel.append(button('Esplora sottografo', () => open(node)));
 }

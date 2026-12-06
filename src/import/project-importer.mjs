@@ -75,7 +75,11 @@ export function createProjectImporter(loadProject) {
       if (selected.some(file => /\.rs$/i.test(relative(file).split('/').at(-1)) && !relative(file).split('/').includes('target'))) {
         warnings.push('Sorgenti Rust esclusi da questa analisi');
       }
-      loadProject({ title: selected[0].webkitRelativePath.split('/')[0], model: analyzed, omitted: source.length - files.length, warnings });
+      const title = selected[0].webkitRelativePath.split('/')[0];
+      const fingerprint = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([title, files, readme])));
+      if (signal.aborted) return;
+      const id = 'folder:' + Array.from(new Uint8Array(fingerprint), byte => byte.toString(16).padStart(2, '0')).join('');
+      loadProject({ id, source: 'Cartella locale', title, model: analyzed, omitted: source.length - files.length, warnings });
       toast('Cartella analizzata');
     } catch (error) {
       if (!signal.aborted) toast(error.message, { error: true, undo: () => $('#folder').click(), action: 'Scegli cartella' });
@@ -141,7 +145,7 @@ export function createProjectImporter(loadProject) {
   function showRepository(key, entry, preserve = false) {
     activeRepo = key;
     const warnings = entry.truncated ? ['Elenco parziale dei sorgenti'] : [];
-    loadProject({ title: entry.name, model: entry.model, omitted: entry.omitted, warnings, preserve });
+    loadProject({ id: 'github:' + key, source: 'GitHub', title: entry.name, model: entry.model, omitted: entry.omitted, warnings, preserve });
   }
 
   $('#folder').addEventListener('change', importFolder);
@@ -152,5 +156,20 @@ export function createProjectImporter(loadProject) {
     $('#github-form').requestSubmit();
   });
   $('#github-form').addEventListener('submit', importGitHub);
-  return { cancel, openGitHub };
+  async function restore(read) {
+    const signal = beginImport();
+    activeRepo = undefined;
+    setActivity('Apertura del progetto salvato.');
+    try {
+      const project = await read();
+      if (signal.aborted) return;
+      if (!project) throw new Error('La copia locale del progetto non è disponibile.');
+      loadProject(project);
+    } catch (error) {
+      if (!signal.aborted) toast(error.message, { error: true });
+    } finally {
+      if (!signal.aborted) setActivity('');
+    }
+  }
+  return { cancel, openGitHub, restore };
 }

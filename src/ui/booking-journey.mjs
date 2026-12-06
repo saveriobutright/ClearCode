@@ -15,7 +15,7 @@ export function createJourney() {
     if (sequence[index]?.node === node) return;
     const target = sequence.findIndex(step => step.node === node);
     if (target >= 0) showStep(target);
-  }, { centerY: .39, overviewZoom: .82 });
+  }, { overviewZoom: .9 });
   let sequence = [], index, model, graph, variants, outcome, mode, current, operations;
   const history = [];
   const nodeLabel = node => node?.label ?? node?.name;
@@ -116,8 +116,11 @@ export function createJourney() {
   next.addEventListener('click', () => showStep(index + 1));
   $('#journey-close').addEventListener('click', () => dialog.close());
   $('#journey-overview').addEventListener('click', scene.reset);
+  $('#journey-zoom-out').addEventListener('click', () => scene.zoomBy(-1));
+  $('#journey-zoom-in').addEventListener('click', () => scene.zoomBy(1));
   dialog.addEventListener('close', scene.stopGuide);
   return {
+    setAppearance: scene.setAppearance,
     open(project, projectGraph, operation, detailMode, projectOperations) {
       model = project;
       graph = projectGraph;

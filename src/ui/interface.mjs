@@ -58,6 +58,22 @@ export function installTheme() {
   $('#theme-toggle').addEventListener('click', changeTheme);
 }
 
+export async function loadSatoshi() {
+  const stylesheet = document.createElement('link');
+  stylesheet.rel = 'stylesheet';
+  stylesheet.href = 'https://api.fontshare.com/v2/css?f%5B%5D=satoshi@400,500,700&display=swap';
+  try {
+    await new Promise((resolve, reject) => {
+      stylesheet.onload = resolve;
+      stylesheet.onerror = reject;
+      document.head.append(stylesheet);
+    });
+    if ((await document.fonts.load('400 16px Satoshi')).length) return true;
+  } catch {}
+  stylesheet.remove();
+  return false;
+}
+
 export function changeTheme() {
   const theme = (requestedTheme ?? document.documentElement.dataset.theme) === 'dark' ? 'light' : 'dark';
   requestedTheme = theme;
@@ -122,7 +138,14 @@ export function installCommandMenu(getCommands) {
   }
   function draw() {
     const query = searchable(filter.value.trim());
-    available = getCommands().filter(item => query.split(/\s+/).every(word => searchable(item.label).includes(word))).slice(0, 12);
+    const words = query.split(/\s+/);
+    const rank = item => {
+      const label = searchable(item.label);
+      return label === query ? 3 : label.startsWith(query) ? 2 : label.includes(query) ? 1 : 0;
+    };
+    available = getCommands(query)
+      .filter(item => words.every(word => searchable([item.label, item.detail, item.keywords].join(' ')).includes(word)))
+      .sort((a, b) => rank(b) - rank(a)).slice(0, 12);
     index = 0;
     list.replaceChildren(...available.map((item, i) => {
       const control = document.createElement('button');
@@ -130,6 +153,11 @@ export function installCommandMenu(getCommands) {
       control.className = 'command-row';
       const label = document.createElement('span');
       label.textContent = item.label;
+      if (item.detail) {
+        const detail = document.createElement('small');
+        detail.textContent = item.detail;
+        label.append(detail);
+      }
       control.append(label);
       if (item.shortcut) {
         const hint = document.createElement('kbd');
@@ -142,7 +170,7 @@ export function installCommandMenu(getCommands) {
     }));
     if (!available.length) {
       const notice = document.createElement('p');
-      notice.textContent = 'Nessun comando corrispondente.';
+      notice.textContent = 'Nessun risultato corrispondente.';
       const clear = document.createElement('button');
       clear.type = 'button';
       clear.textContent = 'Mostra tutti i comandi';
@@ -157,6 +185,11 @@ export function installCommandMenu(getCommands) {
   }
   filter.addEventListener('input', draw);
   filter.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      dialog.close();
+      return;
+    }
     if (!available.length) return;
     if (event.key === 'Enter') {
       event.preventDefault();

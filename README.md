@@ -1,6 +1,6 @@
 # ClearCode
 
-**Explore an unfamiliar JavaScript, TypeScript, or Svelte codebase from the project overview down to the source.**
+**Understand an unfamiliar JavaScript, TypeScript, or Svelte codebase through an interactive 3D map.**
 
 [![CI][ci-badge]][ci-link]
 [![License: MIT][license-badge]][license-link]
@@ -8,13 +8,11 @@
 [![Node.js: 22+][node-badge]][quick-start-link]
 [![Analysis: Local][analysis-badge]][privacy-link]
 
-ClearCode turns a local folder or a public GitHub repository into an interactive 3D graph. Start with a high-level map, follow an operation across files, then open the source with notes tied to individual lines. Use the built-in exercises to try a small function in isolation, or export the current guide as a PDF.
+Open a local folder or a public GitHub repository, follow an operation across files, and jump to the source behind a connection. Analysis runs in the browser. The current interface is in Italian.
 
-[Quick start](#quick-start) · [What you can do](#what-you-can-do) · [How it works](#how-it-works)
+[Quick start](#quick-start) · [What you can do](#what-you-can-do) · [How it works](#how-it-works) · [Contributing](CONTRIBUTING.md) · [Releases](https://github.com/saveriobutright/ClearCode/releases)
 
-![ClearCode showing the reservation demo, with an interactive project graph and a project inspection panel](assets/clearcode-demo.png)
-
-*The built-in reservation demo. The interface currently uses Italian labels and displays the name “Codice in chiaro.”*
+![ClearCode’s reservation demo showing a 3D graph, sidebar navigation, and the details of the reservation component](assets/clearcode-demo.png)
 
 ## Quick start
 
@@ -27,10 +25,10 @@ npm ci
 npm start
 ```
 
-Open [http://127.0.0.1:4173](http://127.0.0.1:4173/) to explore the built-in demo.
+Open [the introduction](http://127.0.0.1:4173/) for a short interactive tour, or go straight to [the workspace](http://127.0.0.1:4173/workspace). Select **Segui una prenotazione** to step through the built-in reservation demo, then switch the outcome to see the other branch.
 
-- **Local project:** Select **Apri cartella** and choose the project folder.
-- **Public repository:** Select **Importa da GitHub** and paste a repository URL. To try a real codebase, use [Book Store Project](https://github.com/JosephDoUrden/Book-Store-Project) and select its create or delete book operation.
+- **Local project:** Choose **Apri progetto → Apri cartella** and select a folder.
+- **Public repository:** Choose **Apri progetto → Importa da GitHub** and paste a repository URL. The import dialog includes a Book Store example with create and delete operations.
 
 On Windows, if PowerShell blocks the npm script shim, use `npm.cmd ci` and `npm.cmd start`.
 
@@ -38,14 +36,17 @@ On Windows, if PowerShell blocks the npm script shim, use `npm.cmd ci` and `npm.
 
 | Feature | What it gives you |
 | --- | --- |
-| **3D project graph** | Rotate and zoom. Switch between inferred project areas in **Generale** and actual files in **Specifica**. Expand a node in the side panel or open its subgraph. |
+| **3D project graph** | Rotate and zoom. Switch between **Macroaree** and **File**, and choose which connections to display. |
+| **Search and focus** | Press `Ctrl+K` or `Cmd+K` to find commands, operations, files, or functions. Select a code result to center it and open its source. Use **Metti a fuoco** to explore the selected node’s neighbors one level at a time. |
+| **Connection evidence** | Click a graph arrow or use **Esamina le frecce della vista**. See whether the link was resolved or inferred and jump to its source line when available. |
+| **Recent projects** | Reopen up to five imported projects from **Progetti recenti**, with their selected operation, node, and view. Saved copies can be reopened offline. |
 | **Operation explorer** | Follow an HTTP operation from recognized React events through Express routes to the response and client promise handlers. **Segui il percorso** reveals links one step at a time and offers separately detected outcomes. Select **Segui da qui** on any indexed function to start a trace there. |
 | **README context** | Show a project description from the root README and attach documentation to resolved operations when endpoints or screen captions match. |
 | **Source inspection** | Inspect source lines, inferred explanations, callers, and recognized test cases. |
 | **Interactive exercises** | Change inputs or edit a supported function in isolation and see which branches it takes. |
 | **Guides and PDF export** | Read a project overview or an operation-specific guide and download the current view as a PDF. |
 
-**Keyboard shortcuts:** `Ctrl+K` or `Cmd+K` opens the command palette. `Alt+G` opens GitHub import, `Alt+O` opens the folder picker, and `Alt+←` moves up one level in the graph.
+**Keyboard shortcuts.** `Ctrl+K` or `Cmd+K` opens quick actions, `Alt+G` opens GitHub import, `Alt+O` opens the folder picker, and `Alt+←` moves up one level in the graph.
 
 ## How it works
 
@@ -56,7 +57,7 @@ A loopback HTTP server serves the application. A Web Worker analyzes imported fi
 | [`src/analysis/`](src/analysis/) | Source parsing, call and operation discovery, and the exercise interpreter |
 | [`src/graph/`](src/graph/) | Graph model, layout, and canvas rendering |
 | [`src/guide/`](src/guide/) | Project and operation reports, plus PDF export |
-| [`src/import/`](src/import/) | Local folder and GitHub imports |
+| [`src/import/`](src/import/) | Local folder and GitHub imports, browser-local project snapshots |
 | [`src/ui/`](src/ui/) | Application shell, inspector, controls, styles, and built-in demo |
 | [`server.mjs`](server.mjs) | Local HTTP server |
 
@@ -69,13 +70,15 @@ npx playwright-core install chromium
 npm run test:browser
 ```
 
-The lint script checks JavaScript syntax, relative imports, and trailing whitespace. Unit tests cover source analysis, graph filtering, imports, and exercises. The Chromium test starts a temporary local server, imports a fixture folder, opens an operation, and downloads a PDF. The tests use local fixtures or simulated GitHub responses.
+Unit tests cover source analysis, graph filtering, imports, and exercises. The Chromium suite runs the reservation tour, checks graph interactions and search, restores an imported fixture after reload, and verifies PDF export.
 
 GitHub Actions runs these checks on pushes to `main` and pull requests targeting it. See the [changelog](CHANGELOG.md) for release notes.
 
 ## Privacy and network
 
-Local source files stay in the browser. Once dependencies are installed, the demo and local folder imports work offline. Public repository imports download source files from GitHub and analyze them on your device. To inspect a private repository, import a local checkout with **Apri cartella**.
+Local source files are analyzed on your device. Recent projects include a copy of the imported source in browser storage. Remove a project from **Progetti recenti** to delete its saved copy. Storage is specific to the browser profile and the app’s local address.
+
+The demo and local folder imports work offline once dependencies are installed. GitHub imports download public source files. To inspect a private repository, import a local checkout. Selecting the optional Satoshi font contacts Fontshare.
 
 ## Current limitations
 
@@ -87,7 +90,7 @@ Local source files stay in the browser. Once dependencies are installed, the dem
 
 ## License
 
-ClearCode is licensed under the [MIT License](LICENSE).
+ClearCode’s original code is licensed under the [MIT License](LICENSE). The bundled [fonts](src/ui/fonts/) include their SIL Open Font License notices. [GSAP](assets/vendor/gsap.min.js) is distributed under its [standard license](https://gsap.com/standard-license/).
 
 [ci-badge]: https://github.com/saveriobutright/ClearCode/actions/workflows/ci.yml/badge.svg?branch=main
 [ci-link]: https://github.com/saveriobutright/ClearCode/actions/workflows/ci.yml

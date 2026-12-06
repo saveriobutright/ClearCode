@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Add an interactive introduction and a separate workspace with project navigation, grouped graph tools, light and dark themes, and saved graph appearance.
+- Find commands, operations, files, and functions with Quick Actions. Graph searches center the result and open its source.
+- Focus on a graph node, expand its neighbors one level at a time, and inspect the source evidence behind visible connections.
+- Reopen up to five imported projects from browser storage, with their selected operation, node, and focused view.
+- Cover graph search, arrow selection, neighborhood expansion, and project restoration in the Chromium test.
+
 ## 0.2.0
 
 - Choose how much detail to show in the graph and whether to display links between areas, individual components, or both.

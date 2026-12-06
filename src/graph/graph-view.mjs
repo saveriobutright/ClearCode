@@ -227,7 +227,7 @@ export function createGraphView(model, descriptions, operations = []) {
     return { category, summary, purpose, usedBy, uses };
   }
 
-  function connections(nodes, mode, references) {
+  function connections(nodes, mode, references, evidence) {
     const visible = new Set(nodes);
     const result = new Map(nodes.map(node => [node, new Set()]));
     if (!nodes.length) return result;
@@ -238,9 +238,59 @@ export function createGraphView(model, descriptions, operations = []) {
     for (const call of references) {
       const from = representative(call.from);
       const to = representative(call.to);
-      if (from && to && from !== to) result.get(from).add(to);
+      if (!from || !to || from === to) continue;
+      result.get(from).add(to);
+      if (evidence) {
+        if (!evidence.has(from)) evidence.set(from, new Map());
+        const targets = evidence.get(from);
+        if (!targets.has(to)) targets.set(to, []);
+        targets.get(to).push(call);
+      }
     }
     return result;
+  }
+
+  const projectReferences = [...model.calls, ...renders, ...model.imports];
+  const resolvedCalls = new Set(model.calls);
+  function neighborhood(anchor, depth, mode, operation) {
+    const sourceReferences = operation ? operation.refs : projectReferences;
+    const level = ['area', 'file', 'concept'].includes(anchor.kind);
+    const endpoint = node => anchor.kind === 'concept' ? byFile.get(ancestor(node, 'file')) : ancestor(node, anchor.kind);
+    const references = sourceReferences.map(ref => level ? {
+      ...ref, from: endpoint(ref.from), to: endpoint(ref.to), original: ref,
+    } : ref).filter(ref => ref.from && ref.to && ref.from !== ref.to);
+    const neighbors = new Map();
+    for (const { from, to } of references) {
+      if (!neighbors.has(from)) neighbors.set(from, new Set());
+      if (!neighbors.has(to)) neighbors.set(to, new Set());
+      neighbors.get(from).add(to);
+      neighbors.get(to).add(from);
+    }
+    const visited = new Set([anchor]);
+    let frontier = [anchor];
+    for (let level = 0; level < depth && frontier.length; level++) {
+      frontier = frontier.flatMap(node => [...(neighbors.get(node) ?? [])].filter(next => {
+        if (visited.has(next)) return false;
+        visited.add(next);
+        return true;
+      }));
+    }
+    const nodes = [...visited];
+    const responses = operation && references.filter(ref => ref.phase === 'response');
+    return { ...linkMaps(nodes, mode, references.filter(ref => ref.phase !== 'response'), operation, responses), nodes, regions: [],
+      canExpand: frontier.some(node => [...(neighbors.get(node) ?? [])].some(next => !visited.has(next))),
+      labels: new Map(nodes.map(node => [node, titleFor(node, mode, operation)])) };
+  }
+
+  function linkMaps(nodes, mode, references, operation, responses = operation?.refs.filter(ref => ref.phase === 'response')) {
+    const evidence = new Map(), responseEvidence = new Map();
+    const edges = connections(nodes, mode, references, evidence);
+    return { edges, evidence, responseEvidence,
+      callEdges: operation ? edges : connections(nodes, mode, references.filter(ref => {
+        const source = ref.original ?? ref;
+        return source.kind === 'render' || resolvedCalls.has(source);
+      })),
+      responseEdges: responses && connections(nodes, mode, responses, responseEvidence) };
   }
 
   function layout(scope, mode, operation, linkMode) {
@@ -268,16 +318,11 @@ export function createGraphView(model, descriptions, operations = []) {
       for (const [area, targets] of ordering) if (area.support) targets.clear();
     }
     const references = operation ? runtime : [...runtime, ...model.imports.filter(item => item.kind === 'type')];
-    const responses = operation?.refs.filter(ref => ref.phase === 'response');
-    function linkMaps(nodes) {
-      const edges = connections(nodes, mode, references);
-      return { edges, callEdges: operation ? edges : connections(nodes, mode, [...model.calls, ...renders]),
-        responseEdges: responses && connections(nodes, mode, responses) };
-    }
+    const mapsFor = nodes => linkMaps(nodes, mode, references, operation);
     const ordered = orderByCalls(ordering);
     if (scope !== model.root) {
       return { nodes: ordered, regions: [], labels: new Map(ordered.map(node => [node, titleFor(node, mode, operation)])),
-        ...linkMaps(linkMode === 'areas' ? [] : ordered) };
+        ...mapsFor(linkMode === 'areas' ? [] : ordered) };
     }
     const endpoints = operation && new Set([...operation.start, ...operation.refs.flatMap(ref => [ref.from, ref.to])]);
     const regions = ordered.map(area => ({
@@ -287,14 +332,14 @@ export function createGraphView(model, descriptions, operations = []) {
           : visible(area), mode, runtime)),
     }));
     const components = regions.flatMap(region => extra.has(region.area) ? [region.area, ...region.nodes] : region.nodes);
-    const areaMaps = linkMaps(linkMode === 'components' ? [] : ordered);
+    const areaMaps = mapsFor(linkMode === 'components' ? [] : ordered);
     const nodes = regions.flatMap(({ area, nodes }) => [area, ...nodes]);
     const labels = new Map(nodes.map(node => [node, titleFor(node, mode, operation)]));
     return { nodes, regions, labels, ...areaMaps,
-      componentLinks: linkMode !== 'areas' && linkMaps(components) };
+      componentLinks: linkMode !== 'areas' && mapsFor(components) };
   }
 
-  return { parent, layout, titleFor, explain };
+  return { parent, layout, neighborhood, titleFor, explain };
 }
 
 function ancestor(node, kind) {
