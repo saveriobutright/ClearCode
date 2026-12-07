@@ -17,6 +17,7 @@ test('opens impact evidence and compares two local revision folders', { timeout:
   t.after(() => browser.close());
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   await page.goto('http://127.0.0.1:' + server.address().port + '/workspace');
+  await page.locator('#nodes button').first().waitFor({ state: 'attached' });
   const fixture = name => fileURLToPath(new URL('../fixtures/' + name, import.meta.url));
   await page.locator('#folder').setInputFiles(fixture('monorepo'));
   await page.getByRole('heading', { name: 'monorepo', exact: true }).waitFor();
