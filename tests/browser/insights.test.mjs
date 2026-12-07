@@ -36,4 +36,22 @@ test('opens impact evidence and compares two local revision folders', { timeout:
   await page.getByText('Confronto completato.', { exact: true }).waitFor();
   assert.match(await page.locator('#revision-results').innerText(), /Aggiunto · tax/);
   assert.match(await page.locator('#revision-results').innerText(), /Rimosso · legacy/);
+
+  const analysis = await page.evaluate(async () => {
+    const { analyzeFiles } = await import('/src/import/analyze-files.mjs');
+    const files = [{ path: 'sample.ts', text: 'export function first() { return 1; }' }];
+    const controller = new AbortController();
+    const interrupted = [];
+    const error = await analyzeFiles(files, undefined, controller.signal, [], value => {
+      interrupted.push(value);
+      controller.abort();
+    }).then(() => null, reason => reason.name);
+    const progress = [];
+    const result = await analyzeFiles(files, undefined, new AbortController().signal, [], value => progress.push(value));
+    return { error, interrupted, progress, names: result.nodes.map(node => node.name) };
+  });
+  assert.equal(analysis.error, 'AbortError');
+  assert.deepEqual(analysis.interrupted, [15]);
+  assert.deepEqual(analysis.progress, [15, 40, 90]);
+  assert.ok(analysis.names.includes('first'));
 });

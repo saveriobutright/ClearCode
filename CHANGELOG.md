@@ -6,7 +6,6 @@
 - Compare two local revisions and inspect changed files, symbols and dependency links.
 - Resolve local TypeScript aliases, workspace packages and finite dynamic imports. Reuse unchanged parses and show cancellable progress on imports.
 - Build and test the packaged Windows app in CI and publish a portable prerelease with a SHA-256 checksum from a version tag.
-
 - Add a portable Windows preview with a dedicated workspace, restored projects, and a system backdrop where supported.
 - Add fullscreen graph exploration with floating tools and operation panels. Follow an operation directly on the fullscreen graph.
 - Add configurable keyboard shortcuts, including graph recentering and separate fullscreen entry and exit bindings.

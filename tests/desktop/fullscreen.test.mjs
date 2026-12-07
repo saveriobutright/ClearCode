@@ -13,20 +13,23 @@ test('packaged Windows app keeps the fullscreen settings close button clickable'
     finally { await rm(profile, { recursive: true, force: true, maxRetries: 3 }); }
   });
   app = await electron.launch({
-    executablePath: resolve('dist/ClearCode-win32-x64/ClearCode.exe'),
+    executablePath: resolve(process.env.CLEARCODE_DESKTOP_TEST_EXE ?? 'dist/ClearCode-win32-x64/ClearCode.exe'),
     args: ['--user-data-dir=' + profile],
+    timeout: 15_000,
   });
-  const page = await app.firstWindow();
+  const page = await app.firstWindow({ timeout: 15_000 });
+  page.setDefaultTimeout(7_500);
   await page.locator('#nodes button').first().waitFor();
   assert.equal(page.url(), 'clearcode://app/workspace');
   await page.locator('#graph-fullscreen').click();
   await page.locator('.graph-immersive').waitFor();
-  assert.equal(await page.evaluate(() => Boolean(document.fullscreenElement)), true);
+  await page.waitForFunction(() => document.fullscreenElement?.classList.contains('graph-immersive'));
   for (let attempt = 0; attempt < 3; attempt++) {
     await page.locator('#immersive-settings').click();
     const close = page.locator('#graph-settings [data-close]');
     await close.waitFor();
     const bounds = await close.boundingBox();
+    assert.ok(bounds, 'the settings close button is visible');
     await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await page.locator('#immersive-settings-layer').waitFor({ state: 'hidden' });
   }
