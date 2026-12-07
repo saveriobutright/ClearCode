@@ -1,0 +1,16 @@
+name: Feature request
+description: Describe a workflow ClearCode could improve.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What outcome would help?
+    validations:
+      required: true

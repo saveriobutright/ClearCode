@@ -4,13 +4,14 @@ Start with the [local setup](README.md#quick-start) and check the [analyzer’s 
 
 ## Report a problem
 
-Open a [GitHub issue](https://github.com/saveriobutright/ClearCode/issues) and include:
+Open the [bug report form](https://github.com/saveriobutright/ClearCode/issues/new?template=bug.yml) and include:
 
 - The ClearCode version or commit and your browser, OS, and Node.js version.
 - The smallest public repository, demo operation, or shareable code sample that reproduces the problem.
 - Steps to reproduce, the result you expected, and the result you observed.
 
 Use a reduced, shareable sample for problems involving a private repository.
+For vulnerabilities, use the [security policy](SECURITY.md). See the [roadmap](ROADMAP.md) before proposing a larger change.
 
 ## Submit a change
 
@@ -22,3 +23,5 @@ npm test
 npx playwright-core install chromium
 npm run test:browser
 ```
+
+On Windows, run `npm run build:desktop` followed by `npm run test:desktop` for changes involving the desktop shell.

@@ -10,9 +10,9 @@
 
 Open a local folder or a public GitHub repository, follow an operation across files, and jump to the source behind a connection. ClearCode analyzes source code on your device and runs in a browser or as a Windows desktop preview.
 
-[Quick start](#quick-start) · [What you can do](#what-you-can-do) · [How it works](#how-it-works) · [Contributing](CONTRIBUTING.md) · [Releases](https://github.com/saveriobutright/ClearCode/releases)
+[Quick start](#quick-start) · [Features](#what-you-can-do) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Releases](https://github.com/saveriobutright/ClearCode/releases)
 
-![ClearCode’s reservation demo showing a 3D graph, sidebar navigation, and the details of the reservation component](assets/clearcode-demo.png)
+![24-second walkthrough showing the reservation graph, guided execution and the associated source lines](assets/clearcode-walkthrough.webp)
 
 ## Quick start
 
@@ -36,6 +36,8 @@ On Windows, if PowerShell blocks the npm script shim, use `npm.cmd ci` and `npm.
 
 ### Windows desktop preview
 
+When a Windows preview is available on [GitHub Releases](https://github.com/saveriobutright/ClearCode/releases), download the portable ZIP and its `SHA256SUMS.txt`. Extract the ZIP and open `ClearCode.exe`.
+
 From the repository folder on Windows x64, run:
 
 ```powershell
@@ -56,6 +58,8 @@ The desktop preview opens in the workspace and restores the last saved project f
 | **Fullscreen workspace** | Explore with floating panels for project tools and operations. Follow a selected operation on the same graph with step controls and source alongside it. Save or discard pending settings changes when closing the fullscreen settings panel. |
 | **Search and focus** | Press `Ctrl+K` or `Cmd+K` to find commands, operations, files, or functions. Select a code result to center it and open its source. Use **Metti a fuoco** to explore the selected node’s neighbors one level at a time. |
 | **Connection evidence** | Click a graph arrow or use **Esamina le frecce della vista**. See whether the link was resolved or inferred and jump to its source line when available. |
+| **Impact analysis** | Select a function and choose **Impact analysis** to see direct and indirect callers, affected operations and tests, and unresolved calls. Open a finding to jump to its source evidence. |
+| **Revision comparison** | Open **Compare revisions** in Quick Actions and select two local folders. See added, removed and modified files and symbols, added and removed links, and before/after source for each changed symbol. |
 | **Recent projects** | Reopen up to five imported projects from **Progetti recenti**, with their selected operation, node, and view. Saved copies can be reopened offline. |
 | **Operation explorer** | Follow an HTTP operation from recognized React events through Express routes to the response and client promise handlers. **Segui il percorso** reveals links one step at a time and offers separately detected outcomes. Select **Segui da qui** on any indexed function to start a trace there. |
 | **README context** | Show a project description from the root README and attach documentation to resolved operations when endpoints or screen captions match. |
@@ -64,6 +68,17 @@ The desktop preview opens in the workspace and restores the last saved project f
 | **Guides and PDF export** | Read a project overview or an operation-specific guide and download the current view as a PDF. |
 
 **Default shortcuts.** `Ctrl+K` or `Cmd+K` opens quick actions, `F` enters graph fullscreen, `Esc` exits it, and `Space` recenters the graph. Use **Keyboard shortcuts** in Quick Actions or graph settings to customize the bindings.
+
+### Compare two Git commits or branches
+
+Create two snapshots from your repository. Substitute your own refs for `main` and `feature/my-change`:
+
+```sh
+git worktree add --detach ../clearcode-before main
+git worktree add --detach ../clearcode-after feature/my-change
+```
+
+In ClearCode, select those folders under **Compare revisions**. The report uses local source files and displays a notice if an import limit excludes files.
 
 ## How it works
 
@@ -88,9 +103,9 @@ npx playwright-core install chromium
 npm run test:browser
 ```
 
-Unit tests cover source analysis, graph filtering, imports, and exercises. The Chromium suite runs the reservation tour, checks graph interactions and search, restores an imported fixture after reload, and verifies PDF export.
+Unit tests cover source analysis, project fixtures, graph filtering, impact reports, revision comparison, imports, and exercises. The Chromium suite exercises those workflows through the UI and verifies PDF export.
 
-GitHub Actions runs these checks on pushes to `main` and pull requests targeting it. See the [changelog](CHANGELOG.md) for release notes.
+GitHub Actions also builds and launches the packaged app on Windows and checks fullscreen settings. Run `npm run build:desktop` and `npm run test:desktop` to run the Windows checks locally. A version tag builds and tests the archive before publishing the Windows prerelease and checksum. See the [changelog](CHANGELOG.md) for release notes.
 
 ## Privacy and network
 
@@ -100,7 +115,9 @@ The demo and local folder imports work offline once dependencies are installed. 
 
 ## Current limitations
 
-- ClearCode builds a map from **static analysis**. Dynamic calls, custom module aliases, and some external dependencies may be missing from the graph.
+- ClearCode uses **static analysis**. It supports local TypeScript/JavaScript path aliases, some workspace package entry points, and dynamic imports with a finite set of literal paths. Computed runtime paths, inherited config, and external dependencies can remain unresolved.
+- Repeated analyses reuse parsed, unchanged source files within the worker and recompute relationships so edits to dependencies are reflected. Analysis shows progress and can be canceled.
+- Impact findings describe potential effects supported by the analyzed graph. Test entries show recognized calls in test source files. Revision comparison matches symbols by file and name, so a rename appears as a removal and an addition.
 - HTTP flow detection follows statically resolved frontend calls to Axios or fetch and links them to directly declared Express routes by method and path. Axios instances with a static base URL are supported across local imports. Relative URLs with a runtime-only base URL remain unresolved.
 - README context is optional and limited to 64 kB. It provides labels and references for operations supported by source evidence.
 - The exercise interpreter supports a subset of JavaScript and TypeScript. It evaluates isolated examples rather than launching the imported application or running its test suite.

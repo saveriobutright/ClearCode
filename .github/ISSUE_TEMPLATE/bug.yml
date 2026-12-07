@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a reproducible ClearCode problem.
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: ClearCode version or commit
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS and runtime
+      description: Include the Windows version or browser version.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal public repository or a synthetic fixture when possible.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Logs or screenshots
+      description: Remove secrets and private source code before attaching diagnostics.
