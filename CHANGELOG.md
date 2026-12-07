@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Start the Windows fullscreen smoke test even when the narrow layout collapses the node list.
+
 ## 0.3.0
 
 - Inspect potential impact from a function, with source evidence for callers, tests, operations and unresolved calls.

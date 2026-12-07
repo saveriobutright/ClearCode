@@ -19,7 +19,8 @@ test('packaged Windows app keeps the fullscreen settings close button clickable'
   });
   const page = await app.firstWindow({ timeout: 15_000 });
   page.setDefaultTimeout(7_500);
-  await page.locator('#nodes button').first().waitFor();
+  await page.locator('#nodes button').first().waitFor({ state: 'attached' });
+  await page.locator('html:not([data-startup]) #graph').waitFor();
   assert.equal(page.url(), 'clearcode://app/workspace');
   await page.locator('#graph-fullscreen').click();
   await page.locator('.graph-immersive').waitFor();
@@ -35,7 +36,7 @@ test('packaged Windows app keeps the fullscreen settings close button clickable'
   }
   await page.locator('#immersive-settings').click();
   await page.locator('#region-shape').selectOption('box');
-  await page.mouse.click(15, 160);
+  await page.locator('#immersive-settings-layer').click({ position: { x: 8, y: 8 } });
   await page.locator('#graph-settings-confirm').waitFor();
   await page.locator('#graph-settings-discard').click();
   await page.locator('#immersive-settings-layer').waitFor({ state: 'hidden' });
