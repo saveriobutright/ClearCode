@@ -180,8 +180,12 @@ h3 { font-size: 1.02rem; font-weight: 620; line-height: 1.28; margin: 1.4rem 0 .
 .brand { display: inline-flex; align-items: center; gap: .66rem; color: inherit; text-decoration: none; font-weight: 620; }
 .brand-mark { display: block; flex: none; }
 .actions { display: flex; align-items: center; gap: .4rem; margin-left: auto; }
+#language { width: auto; padding-inline: .62rem; font-size: .82rem; }
+.actions > :is(button, select), .operations .operation-field select {
+  min-height: 44px; block-size: 44px; padding-block: 0; line-height: 1.2;
+}
+[data-page=home] #language { color: #e3efff; background: #172332; border-color: #b7d5ff40; }
 .top button { color: var(--outside-text); border-color: #e7ead33d; }
-.top button kbd { margin-left: .4rem; }
 .theme-toggle { display: grid; place-items: center; position: relative; width: 43px; color: var(--outside-text); background: var(--raised); box-shadow: var(--control-shadow); }
 .theme-toggle:hover { background: var(--recess); }
 .theme-toggle span { position: absolute; font-size: 1.2rem; line-height: 1; transition: opacity .18s, filter .2s, transform .24s var(--ease); }
@@ -236,7 +240,7 @@ main { padding-bottom: max(3.5rem, env(safe-area-inset-bottom)); }
   flex: 0 1 19rem; min-width: min(100%, 16rem); align-items: center; gap: .6rem;
 }
 .operations .operation-field select { width: 100%; min-width: 0; }
-.view-mode { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
+.view-mode { display: inline-flex; gap: 2px; min-height: 44px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
 .view-mode button { background: transparent; border-color: transparent; min-height: 36px; box-shadow: none; }
 .view-mode button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-ink); }
 .operation-field { display: grid; gap: .28rem; min-width: 0; }
@@ -246,6 +250,12 @@ select, input:not([type=file]), textarea {
 }
 @supports (appearance: base-select) and selector(select::picker(select)) {
   select, select::picker(select) { appearance: base-select; }
+  #language, #operation { display: inline-flex; align-items: center; gap: .55rem; }
+  #language::picker-icon, #operation::picker-icon {
+    display: block; content: ''; inline-size: .45rem; block-size: .45rem;
+    margin-inline-start: auto; margin-block-start: -.2rem;
+    border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg;
+  }
   select::picker(select) {
     margin-block: .35rem; padding: 4px; background: var(--foreground); color: var(--text);
     border: 1px solid var(--alpha-border); border-radius: 13px;
@@ -309,11 +319,7 @@ select, input:not([type=file]), textarea {
 #nodes button[aria-current=true] { border-color: var(--accent-ink); background: var(--accent-soft); color: var(--accent-ink); }
 .graph-stage { position: relative; overflow: hidden; isolation: isolate; border-block: 1px solid var(--line); }
 .graph-stage, #journey-graph {
-  background:
-    radial-gradient(ellipse at 42% 34% in oklch, transparent 28%, var(--graph-bg) 100%),
-    radial-gradient(circle, var(--graph-grid) 1px, transparent 1.4px) 0 0 / 24px 24px,
-    radial-gradient(ellipse at 28% 18% in oklch, var(--graph-ambient), transparent 72%),
-    radial-gradient(ellipse at 80% 95% in oklch, var(--graph-floor), var(--graph-bg) 75%);
+  background: radial-gradient(circle, color-mix(in oklch, var(--graph-grid) 57%, transparent) .8px, transparent 1.3px) 0 0 / 22px 22px var(--graph-bg);
 }
 #graph { display: block; width: 100%; height: clamp(310px, 57vh, 770px); cursor: grab; touch-action: none; }
 #graph:focus-visible { outline: 2px solid var(--graph-request); outline-offset: -4px; }
@@ -484,7 +490,6 @@ dialog .muted, .field-error { margin-top: .44rem; }
 @media(max-width: 740px) {
   aside { max-height: none; min-height: 0; }
   .top-inner { gap: .45rem; min-height: 58px; }
-  #command-trigger kbd { display: none; }
   .graph-tools button, #nodes button, #crumbs button { min-width: 44px; min-height: 44px; }
   .operations { gap: .4rem; }
   .operations button { padding-inline: .5rem; font-size: .78rem; }
@@ -754,11 +759,23 @@ dialog .muted, .field-error { margin-top: .44rem; }
 #workspace #inspector { min-height: 0; padding: 1rem; }
 #workspace #inspector[data-overview] { font-size: .91rem; }
 [data-page=workspace] #command-trigger {
-  display: flex; align-items: center; gap: .5rem; width: clamp(142px, 16vw, 230px);
+  display: grid; place-items: center; inline-size: 44px; padding-inline: 0;
   color: var(--muted); border-color: var(--alpha-border); background: var(--glass-inset);
   border-radius: 10px; box-shadow: none;
 }
-#command-trigger kbd { margin-inline-start: auto; }
+[data-page=workspace] #command-trigger:hover { color: var(--text); background: var(--recess); }
+#commands[open] { animation: none; }
+#commands[open]::backdrop {
+  background: #10191e59; backdrop-filter: blur(10px);
+  animation: command-backdrop .28s var(--ease) both;
+}
+#commands[open].closing::backdrop { animation: command-backdrop-out .25s ease both; }
+@keyframes command-backdrop {
+  from { background: transparent; backdrop-filter: blur(0); }
+}
+@keyframes command-backdrop-out {
+  to { background: transparent; backdrop-filter: blur(0); }
+}
 .quick-search {
   display: flex; align-items: center; gap: .6rem; padding-inline: .75rem; margin-top: .8rem;
   border: 1px solid var(--line-strong); border-radius: 10px; background: var(--raised); color: var(--muted);
@@ -778,7 +795,6 @@ dialog .muted, .field-error { margin-top: .44rem; }
   }
   .workspace-sidebar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: .65rem; }
   .sidebar-group + .sidebar-group { margin: 0; padding: 0; border: 0; }
-  [data-page=workspace] #command-trigger { width: auto; }
 }
 @media (min-width: 325px) and (max-width: 600px) {
   .sidebar-group[aria-labelledby=sidebar-tools] { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .65rem; align-items: start; }
@@ -808,3 +824,73 @@ dialog .muted, .field-error { margin-top: .44rem; }
 #edge-evidence li > button { display: block; margin-top: .45rem; text-align: start; overflow-wrap: anywhere; }
 #edge-evidence p { margin: .28rem 0; }
 
+
+/* The canvas stays mounted while its workspace enters and leaves fullscreen. */
+#workspace .workspace.graph-immersive {
+  position: fixed; inset: 0; z-index: 20; display: block; margin: 0;
+  overflow: hidden; background: var(--graph-bg);
+}
+#workspace .workspace.graph-immersive::backdrop { background: var(--graph-bg); }
+#workspace .graph-immersive .map {
+  position: absolute; inset: 0; padding: 0; border: 0; border-radius: 0; background: transparent; backdrop-filter: none;
+}
+#workspace .graph-immersive .graph-stage { position: absolute; inset: 0; border: 0; border-radius: 0; }
+.graph-immersive #graph { width: 100%; height: 100%; }
+.graph-immersive :is(.operations, .map-top, .map-bottom) { display: none; }
+.graph-immersive #focus-controls { position: absolute; z-index: 1; inset: .75rem 5rem auto; }
+.graph-immersive #legend { inset: auto auto 4rem .8rem; }
+.immersive-dock, .immersive-utilities { position: absolute; z-index: 4; display: flex; gap: .35rem; }
+.immersive-dock {
+  top: .8rem; padding: .25rem; border: 1px solid var(--panel-border); border-radius: 13px;
+  background: var(--foreground); backdrop-filter: blur(20px);
+}
+.immersive-left, .immersive-utilities { left: .8rem; }
+.immersive-right { right: .8rem; }
+.immersive-utilities { bottom: .75rem; align-items: center; }
+:is(.immersive-dock, .immersive-utilities) button, #graph-fullscreen {
+  display: inline-grid; place-items: center; width: 42px; padding: 0;
+}
+.immersive-dock button[aria-expanded=true] { border-color: var(--accent-ink); color: var(--accent-ink); }
+.immersive-utilities button { background: transparent; }
+.graph-immersive .workspace-sidebar, #immersive-operations {
+  position: absolute; z-index: 3; inset-block-start: 4.65rem; max-height: calc(100% - 9rem);
+  inline-size: min(22rem, 44vw); min-width: 0; padding: .85rem;
+  border: 1px solid var(--panel-border); border-radius: 15px;
+  background: var(--glass-front); backdrop-filter: blur(24px);
+}
+.graph-immersive .workspace-sidebar { display: none; inset-inline-start: .8rem; overflow: auto; overscroll-behavior: contain; }
+.graph-immersive .workspace-sidebar[data-floating-open] { display: block; }
+.graph-immersive .workspace-sidebar[data-floating-open], #immersive-operations:not([hidden]) {
+  animation: reveal .2s var(--ease) both;
+}
+.graph-immersive .workspace-sidebar #edge-browser { margin-block-start: .9rem; }
+#immersive-operations { inset-inline-end: .8rem; display: flex; flex-direction: column; gap: .65rem; }
+#immersive-operations h2 { margin: 0; }
+.immersive-operation-body { overflow: auto; overscroll-behavior: contain; }
+#immersive-operation-list { display: grid; gap: .35rem; }
+#immersive-operation-list button { text-align: start; }
+#immersive-operation-list [aria-pressed=true] { border-color: var(--accent-ink); background: var(--accent-soft); }
+#workspace #immersive-inspector #inspector { padding: .75rem 0 0; margin-top: .8rem; border: 0; background: transparent; }
+#workspace #immersive-inspector #inspector[data-overview] { display: none; }
+#immersive-follow:enabled { box-shadow: 0 0 18px color-mix(in oklch, var(--accent-fill) 55%, transparent); }
+#graph-settings::backdrop { backdrop-filter: blur(9px); }
+#immersive-settings-layer {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+  background: #15141490; backdrop-filter: blur(9px); cursor: default;
+}
+#immersive-settings-layer #graph-settings[open] {
+  position: relative; inset: auto; margin: 0; animation: none; transform: none;
+}
+#graph-settings-confirm h3 { margin-top: 0; }
+#embedded-journey {
+  position: absolute; z-index: 2; inset: 4.65rem .8rem auto auto; width: min(25rem, 48vw);
+  max-height: calc(100% - 9rem); display: flex; flex-direction: column; overflow: hidden;
+  background: var(--glass-front); backdrop-filter: blur(24px);
+  border: 1px solid var(--panel-border); border-radius: 15px;
+}
+#embedded-journey .journey-header, #embedded-journey .journey-panel { background: transparent; padding: .8rem; }
+#embedded-journey .journey-panel { border: 0; }
+#embedded-journey .journey-actions { gap: .35rem; }
+#shortcut-list { display: grid; gap: .3rem; }
+#shortcut-list > div { display: flex; justify-content: space-between; align-items: center; gap: .8rem; }
+#shortcut-list button { min-width: 6rem; }

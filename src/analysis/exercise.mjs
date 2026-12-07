@@ -1,3 +1,4 @@
+import { t } from '../i18n.mjs';
 const unsupported = () => { throw new Error('Questa istruzione non è supportata dal banco di prova locale.'); };
 const binary = new Map([
   ['+', (a, b) => a + b], ['-', (a, b) => a - b], ['*', (a, b) => a * b], ['/', (a, b) => a / b],
@@ -151,7 +152,7 @@ export function analyzeComparison(ts, code, values) {
   if (file.parseDiagnostics.length || file.statements.length !== 1 || !ts.isReturnStatement(statement)
       || !expr || !ts.isBinaryExpression(expr)) throw new Error('Scrivi un confronto nella forma: return disponibili >= richiesti;');
   const operator = expr.operatorToken.getText(file);
-  if (!check.has(operator)) throw new Error('Usa uno di questi confronti: >=, >, <=, <, ===, !==.');
+  if (!check.has(operator)) throw new Error(t('Usa uno di questi confronti: >=, >, <=, <, ===, !==.'));
   function number(ast) {
     if (ts.isNumericLiteral(ast) && Number.isFinite(Number(ast.text))) return Number(ast.text);
     if (ts.isIdentifier(ast) && Object.hasOwn(values, ast.text) && Number.isFinite(values[ast.text])) return values[ast.text];

@@ -1,8 +1,9 @@
+import { isEnglish, t } from '../i18n.mjs';
 import { conceptFor, words } from '../analysis/teaching.mjs';
 import { describeHttpOperation } from '../analysis/operations.mjs';
 
-const collator = new Intl.Collator('it', { numeric: true, sensitivity: 'base' });
-const humanList = new Intl.ListFormat('it');
+const collator = new Intl.Collator(isEnglish ? 'en' : 'it', { numeric: true, sensitivity: 'base' });
+const humanList = new Intl.ListFormat(isEnglish ? 'en' : 'it');
 const fieldNames = new Map([['title', 'titolo'], ['author', 'autore'], ['publishYear', 'anno di pubblicazione'],
   ['name', 'nome'], ['email', 'indirizzo email'], ['id', 'identificativo']]);
 const label = node => node.label ?? node.name;
@@ -15,7 +16,9 @@ export function createGraphView(model, descriptions, operations = []) {
   for (const area of model.root.children) {
     const groups = new Map();
     for (const file of area.children) {
-      const description = descriptions.get(file.path) ?? conceptFor(file);
+      const description = descriptions.get(file.path) ?? (isEnglish
+        ? { title: words(file.name.replace(/\.[^.]+$/, '')) }
+        : conceptFor(file));
       descriptionsByFile.set(file, description);
       const title = description.title;
       if (!groups.has(title)) {
@@ -29,18 +32,18 @@ export function createGraphView(model, descriptions, operations = []) {
   }
   const parent = (node, mode) => mode === 'general' && byFile.has(node) ? byFile.get(node) : node.parent;
   const children = (node, mode) => mode === 'general' && concepts.has(node) ? concepts.get(node) : node.children;
-  const simpleAreas = { api: 'Richieste e operazioni', tools: 'Impostazioni', assets: 'Risorse del browser' };
+  const simpleAreas = { api: t('Richieste e operazioni'), tools: t('Impostazioni'), assets: t('Risorse del browser') };
   const interactions = model.interactions ?? [];
   const eventsByFunction = Map.groupBy(interactions, item => item.from);
   const callsByFunction = Map.groupBy(model.calls, call => call.from);
   const triggers = Map.groupBy(interactions.filter(event => event.kind === 'trigger'), event => event.to);
   const continuations = new Map();
   const resultSummaries = {
-    calculation: 'Esegue un calcolo e restituisce il risultato numerico.',
-    comparison: 'Confronta due valori e restituisce l’esito del confronto.',
-    object: 'Raggruppa più informazioni e le restituisce insieme.',
-    list: 'Costruisce e restituisce un elenco di elementi.',
-    text: 'Restituisce un testo.',
+    calculation: t('Esegue un calcolo e restituisce il risultato numerico.'),
+    comparison: t('Confronta due valori e restituisce l’esito del confronto.'),
+    object: t('Raggruppa più informazioni e le restituisce insieme.'),
+    list: t('Costruisce e restituisce un elenco di elementi.'),
+    text: t('Restituisce un testo.'),
   };
   for (const event of interactions.filter(item => item.kind === 'client')) {
     for (const continuation of event.promise?.continuations ?? []) {
@@ -53,6 +56,27 @@ export function createGraphView(model, descriptions, operations = []) {
     const request = eventsByFunction.get(node)?.find(event => event.kind === 'client');
     const controls = triggers.get(node);
     const calls = callsByFunction.get(node) ?? [];
+    if (isEnglish) {
+      if (request) {
+        const { requestPurpose } = describeHttpOperation(request.method, request.path);
+        const fields = request.payloadFields ?? [];
+        return { title: 'Request to ' + requestPurpose,
+          category: 'Function that sends an HTTP request',
+          summary: fields.length ? 'Sends ' + humanList.format(fields) + ' to the server.' : 'Sends ' + request.method.toUpperCase() + ' ' + request.path + ' to the server.',
+          purpose: 'Asks the server to ' + requestPurpose + '.' };
+      }
+      const continuation = continuations.get(node);
+      if (continuation) return { title: continuation === 'catch' ? 'Handle the error' : 'After the response',
+        category: 'Client response handler', summary: 'Runs when the request ' + (continuation === 'catch' ? 'fails.' : 'completes.'),
+        purpose: 'Determines what the app does after the request.' };
+      if (controls?.length && !node.ui) return { title: words(node.name), category: 'User interaction handler',
+        summary: 'Runs in response to a user interaction.', purpose: 'Handles the interaction shown in the incoming connections.' };
+      if (eventsByFunction.get(node)?.some(event => event.kind === 'response')) {
+        return { title: words(node.name), category: 'Server response handler', summary: 'Sends a response to the client.',
+          purpose: 'Communicates the operation outcome.' };
+      }
+      return;
+    }
     const effects = calls.flatMap(call => call.effect ? [call.effect] : []);
     const updatesLoading = effects.some(effect => effect.kind === 'loading' && effect.active);
     const control = controls?.find(event => event.control)?.control;
@@ -82,7 +106,7 @@ export function createGraphView(model, descriptions, operations = []) {
       }
       const error = continuation === 'catch';
       return {
-        title: error ? 'Gestione dell’errore' : continuation ? 'Dopo la risposta' : 'Aggiornamento della schermata',
+        title: error ? 'Gestione dell’errore' : continuation ? t('Dopo la risposta') : 'Aggiornamento della schermata',
         category: continuation ? 'Azione successiva alla richiesta' : 'Azione dell’interfaccia',
         summary: actions.length ? 'L’app ' + humanList.format(actions) + '.'
           : error ? 'Esegue il codice previsto quando la richiesta fallisce.' : 'Esegue il codice previsto al termine della richiesta.',
@@ -120,21 +144,22 @@ export function createGraphView(model, descriptions, operations = []) {
   }
 
   function titleFor(node, mode, operation) {
-    if (mode !== 'general') return label(node);
-    if (node.kind === 'area') return simpleAreas[node.name] ?? label(node);
-    const behavior = functionDescription(node, operation);
-    if (behavior) return behavior.title;
+    if (mode !== 'general') return node.path ? label(node) : t(label(node));
+    if (node.kind === 'area') return simpleAreas[node.name] ?? t(label(node));
     const file = ancestor(node, 'file');
     const description = descriptionsByFile.get(file);
+    if (isEnglish && descriptions.has(file?.path) && (node === file || node.parent === file && file.children.length === 1)) return description.title;
+    const behavior = functionDescription(node, operation);
+    if (behavior) return t(behavior.title);
     if (file && (node === file || (node.parent === file
         && (file.children.length === 1 || node.ui && node.name.toLowerCase() === file.name.split('.')[0].toLowerCase())))) return description.title;
     if (/^Gestore onClick/.test(node.name)) return 'Azione al clic';
     const callback = /^Callback di (?:.*\.)?(then|catch|finally|post|get|put|delete|patch)\b/.exec(node.name);
     if (callback) {
-      const titles = { then: 'Dopo la risposta', catch: 'Gestione dell’errore', finally: 'Chiusura della richiesta' };
+      const titles = { then: t('Dopo la risposta'), catch: 'Gestione dell’errore', finally: 'Chiusura della richiesta' };
       return titles[callback[1]] ?? 'Elaborazione della richiesta';
     }
-    return node.kind === 'function' || node.kind === 'class' ? words(label(node)) : label(node);
+    return node.kind === 'function' || node.kind === 'class' ? words(label(node)) : t(label(node));
   }
 
   const incoming = new Map(), outgoing = new Map();
@@ -209,21 +234,21 @@ export function createGraphView(model, descriptions, operations = []) {
     }
     const usedBy = merge(linked(operationIncoming), linked(exact ? symbolIncoming : incoming));
     const uses = merge(linked(operationOutgoing), linked(exact ? symbolOutgoing : outgoing));
-    const behavior = functionDescription(node, operation);
+    const behavior = isEnglish && descriptions.has(file?.path) ? undefined : functionDescription(node, operation);
     if (behavior) return { ...behavior, usedBy, uses };
     const localFunction = node.kind === 'function' && titleFor(node, 'general', operation) !== description?.title;
     const files = node.kind === 'concept' ? node.children : file ? [file] : [];
     const functions = files.flatMap(item => item.children).filter(item => item.kind === 'function');
     const callable = node.kind === 'function' ? node : functions.length === 1 ? functions[0] : undefined;
-    const category = localFunction ? (node.ui ? 'Parte di una schermata' : 'Passaggio eseguito dall’app')
-      : description?.category ?? (file?.parent ? 'Parte di «' + titleFor(file.parent, 'general') + '»' : 'Parte del progetto');
-    const sourceSummary = callable?.ui ? 'Compone una parte visibile della schermata.' : callable?.exits?.some(exit => exit.conditions.length)
-      ? 'Controlla delle condizioni che possono cambiare il risultato.' : resultSummaries[callable?.resultKind];
+    const category = localFunction ? (node.ui ? t('Parte di una schermata') : t('Passaggio eseguito dall’app'))
+      : description?.category ?? (file?.parent ? t('Parte di') + ' «' + titleFor(file.parent, 'general') + '»' : t('Parte del progetto'));
+    const sourceSummary = callable?.ui ? t('Compone una parte visibile della schermata.') : callable?.exits?.some(exit => exit.conditions.length)
+      ? t('Controlla delle condizioni che possono cambiare il risultato.') : resultSummaries[callable?.resultKind];
     const summary = (!localFunction && description?.summary) || sourceSummary || (callable?.returnsValue
-      ? 'Restituisce un risultato alla parte che la richiama.' : uses.length
-        ? 'Affida parte del lavoro ai componenti elencati qui sotto.' : 'Il codice analizzato non mostra un risultato o uno scambio diretto con altri componenti.');
-    const purpose = !localFunction && description?.purpose || (usedBy.length ? 'Il suo lavoro è usato dalle parti elencate qui sotto.'
-      : 'Il codice analizzato non mostra quale altra parte usa il suo risultato.');
+      ? t('Restituisce un risultato alla parte che la richiama.') : uses.length
+        ? t('Affida parte del lavoro ai componenti elencati qui sotto.') : t('Il codice analizzato non mostra un risultato o uno scambio diretto con altri componenti.'));
+    const purpose = !localFunction && description?.purpose || (usedBy.length ? t('Il suo lavoro è usato dalle parti elencate qui sotto.')
+      : t('Il codice analizzato non mostra quale altra parte usa il suo risultato.'));
     return { category, summary, purpose, usedBy, uses };
   }
 

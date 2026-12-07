@@ -1,3 +1,5 @@
+import { isEnglish } from '../i18n.mjs';
+
 export const demo = [
   { path: 'interfaccia/prenota.ts', text: `import { creaPrenotazione } from '../servizi/prenotazioni';
 
@@ -43,6 +45,61 @@ export const steps = [
   ['creaPrenotazione', 'Il servizio restituisce “Posti insufficienti”.', 7],
 ];
 
+const englishFiles = [
+  { path: 'interface/reserve.ts', text: `import { createReservation } from '../services/reservations';
+
+export function requestReservation(requestedSeats: number) {
+  return createReservation(requestedSeats);
+}` },
+  { path: 'services/reservations.ts', text: `import { checkAvailability } from './availability';
+import { readSeats } from '../data/seats';
+
+export function createReservation(requestedSeats: number) {
+  const availableSeats = readSeats();
+  if (!checkAvailability(requestedSeats, availableSeats)) {
+    return 'Not enough seats';
+  }
+  return 'Reservation accepted';
+}` },
+  { path: 'services/availability.ts', text: `export function checkAvailability(requestedSeats: number, availableSeats: number) {
+  return availableSeats >= requestedSeats;
+}` },
+  { path: 'data/seats.ts', text: `export function readSeats() {
+  return 2;
+}` },
+];
+
+const englishConcepts = new Map([
+  ['interface/reserve.ts', { title: 'Request a reservation', summary: 'The user selects how many seats they want and sends the request to the reservation service.' }],
+  ['services/reservations.ts', { title: 'Reservation', summary: 'The service reads the available seats and decides whether it can accept the request.' }],
+  ['services/availability.ts', { title: 'Check availability', summary: 'Compares the number of seats requested with the number available.' }],
+  ['data/seats.ts', { title: 'Available seats', summary: 'Provides the number of free seats used to check the request.' }],
+]);
+
+const englishSteps = [
+  ['requestReservation', 'The user requests three seats.', 4],
+  ['createReservation', 'The service receives the request. createReservation calls readSeats on line 5.', 5],
+  ['readSeats', 'The seat lookup returns two available seats.', 2],
+  ['checkAvailability', 'Two available seats are not enough for a request for three.', 2],
+  ['createReservation', 'The service returns "Not enough seats".', 7],
+];
+
+const englishExplanations = {
+  requestReservation: 'Passes the requested seat count to the reservation service.',
+  createReservation: englishConcepts.get('services/reservations.ts').summary,
+  readSeats: 'Simulates a seat lookup. This example has two available seats.',
+  checkAvailability: englishConcepts.get('services/availability.ts').summary,
+};
+
+export const booking = isEnglish ? {
+  files: englishFiles, concepts: englishConcepts, steps: englishSteps,
+  comparison: { available: 'availableSeats', requested: 'requestedSeats' },
+} : {
+  files: demo, concepts: demoConcepts, steps,
+  comparison: { available: 'disponibili', requested: 'richiesti' },
+};
+
 export function explanation(node, sample) {
-  return sample && Object.hasOwn(explanations, node.name) ? explanations[node.name] : node.summary;
+  const descriptions = isEnglish ? englishExplanations : explanations;
+  return sample && Object.hasOwn(descriptions, node.name) ? descriptions[node.name] : node.summary;
 }

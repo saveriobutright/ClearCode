@@ -1,4 +1,5 @@
-import { steps } from './demo.mjs';
+import { isEnglish, t } from '../i18n.mjs';
+import { booking } from './demo.mjs';
 
 export function journeyPaths(model, operation) {
   if (operation.id === 'booking') return bookingPaths(model, operation);
@@ -36,13 +37,15 @@ export function journeyPaths(model, operation) {
     return entry.exits.map((exit, index) => {
       const error = exit.action.startsWith('throw');
       const empty = exit.action === 'return' || /^return\s*(?:;|null;?)$/.test(exit.action);
-      const action = error ? 'L’operazione si interrompe con un errore.'
+      const action = isEnglish ? (error ? 'The operation throws an error.' : empty
+        ? 'The function exits without returning a value.' : 'The function returns the value shown on this line.')
+        : error ? "L'operazione si interrompe con un errore."
         : empty && entry.behavior?.kind === 'excerpt' ? 'Il confronto termina senza un estratto da mostrare.'
           : empty ? 'La funzione termina qui, senza restituire un valore.'
             : entry.behavior?.result ? 'La funzione restituisce ' + entry.behavior.result + '.'
               : 'Il risultato è il valore restituito da questa riga.';
       return {
-        label: (error ? 'Interruzione' : 'Esito') + ' ' + (index + 1),
+        label: (error ? t('Interruzione') : t('Esito')) + ' ' + (index + 1),
         steps: [...describeSteps(refs.filter(ref => compatible(ref.conditions, exit.conditions))),
           { node: entry, source: entry, line: exit.line, action, edges: [] }],
       };
@@ -50,7 +53,8 @@ export function journeyPaths(model, operation) {
   }
   return [{ label: operation.title, steps: refs.length ? describeSteps(refs) : [{
     node: entry, source: operation.evidence ?? entry, line: operation.evidenceLine ?? entry?.start,
-    action: operation.entryNarrative ?? entry?.behavior?.summary ?? 'L’operazione inizia qui. Il codice mostra il lavoro svolto in questo passaggio.',
+    action: operation.entryNarrative ?? (isEnglish ? 'The operation starts at the source shown here.'
+      : entry?.behavior?.summary ?? "L'operazione inizia qui. Il codice mostra il lavoro svolto in questo passaggio."),
     fullSource: true, edges: [],
   }] }];
 }
@@ -63,18 +67,18 @@ export function relatedJourneys(model, operation, edges) {
     const kind = ref.explanation?.kind;
     if (kind === 'continuation') {
       if (ref.promiseBranch === 'catch') {
-        targets.set(node, { node, title: 'Gestione dell’errore', label: 'Esplora la gestione dell’errore',
-          narrative: 'Qui l’app gestisce l’errore ricevuto. Il codice mostra come reagisce.' });
+        targets.set(node, { node, title: t('Gestione dell’errore'), label: t('Esplora la gestione dell’errore'),
+          narrative: t('Qui l’app gestisce l’errore ricevuto. Il codice mostra come reagisce.') });
       } else {
-        targets.set(node, { node, title: 'Gestione della risposta', label: 'Segui cosa succede dopo la risposta',
-          narrative: 'Qui l’app decide cosa fare dopo aver ricevuto la risposta.' });
+        targets.set(node, { node, title: t('Gestione della risposta'), label: t('Segui cosa succede dopo la risposta'),
+          narrative: t('Qui l’app decide cosa fare dopo aver ricevuto la risposta.') });
       }
     } else if (kind === 'request') {
-      targets.set(node, { node, title: 'Elaborazione della richiesta', label: 'Segui l’elaborazione sul server' });
+      targets.set(node, { node, title: t('Elaborazione della richiesta'), label: t('Segui l’elaborazione sul server') });
     } else if (kind === 'event' || kind === 'call' || (ref.phase === 'request' && node.kind === 'function')) {
       targets.set(node, ref.explanation?.storage
-        ? { node, title: 'Accesso ai dati', label: 'Esplora l’accesso ai dati', narrative: 'Qui è definito come l’app accede ai dati usati in questo passaggio.' }
-        : { node, label: 'Esplora questo passaggio' });
+        ? { node, title: t('Accesso ai dati'), label: t('Esplora l’accesso ai dati'), narrative: t('Qui è definito come l’app accede ai dati usati in questo passaggio.') }
+        : { node, label: t('Esplora questo passaggio') });
     }
   }
   return [...targets.values()];
@@ -86,14 +90,14 @@ function compatible(left = [], right = []) {
 
 function responseLabel(ref) {
   const status = Number(ref.httpOutcome.status);
-  if (status === 201) return 'Creazione riuscita';
-  if (status >= 200 && status < 300) return 'Operazione riuscita';
-  if (status === 400 || status === 422) return 'Dati non validi';
-  if (status === 404) return 'Elemento non trovato';
-  if (status === 401 || status === 403) return 'Accesso negato';
-  if (status === 409) return 'Conflitto con i dati esistenti';
-  if (status >= 500 && status < 600) return 'Problema sul server';
-  return status >= 400 && status < 500 ? 'Richiesta rifiutata' : 'Risposta del server';
+  if (status === 201) return t('Creazione riuscita');
+  if (status >= 200 && status < 300) return t('Operazione riuscita');
+  if (status === 400 || status === 422) return t('Dati non validi');
+  if (status === 404) return t('Elemento non trovato');
+  if (status === 401 || status === 403) return t('Accesso negato');
+  if (status === 409) return t('Conflitto con i dati esistenti');
+  if (status >= 500 && status < 600) return t('Problema sul server');
+  return status >= 400 && status < 500 ? t('Richiesta rifiutata') : t('Risposta del server');
 }
 
 function stepForRef(ref, operation) {
@@ -102,6 +106,19 @@ function stepForRef(ref, operation) {
 
 function describe(ref, operation) {
   const detail = ref.explanation;
+  if (isEnglish) {
+    const from = ref.from.name;
+    const to = ref.to.name;
+    if (detail?.kind === 'event') return detail.control
+      ? 'The user interacts with “' + detail.control + '”, starting the operation.' : 'A user interaction starts the operation.';
+    if (detail?.kind === 'request') return 'The app sends ' + (operation.route ?? 'a request') + ' to the server.';
+    if (ref.httpOutcome) return 'The server responds. Outcome: ' + t(responseLabel(ref)) + '.';
+    if (detail?.kind === 'continuation') return ref.promiseBranch === 'catch'
+      ? 'The app passes the error to ' + to + '.' : 'The app passes control to ' + to + ' after the request.';
+    if (detail?.kind === 'source-step') return 'This step is shown in the highlighted source.';
+    if (ref.phase === 'response') return to + ' receives the result from ' + from + '.';
+    return from + ' calls ' + to + (ref.line ? ' on line ' + ref.line : '') + '.';
+  }
   if (detail?.kind === 'source-step') return detail.action;
   if (detail?.action) return detail.action;
   const booksRoute = /\/books?\/?$/i.test(operation.route ?? '');
@@ -126,14 +143,14 @@ function describe(ref, operation) {
   }
   if (ref.httpOutcome) {
     const label = responseLabel(ref);
-    if (label === 'Creazione riuscita') return 'Il server conferma che ' + (book ? 'il libro è stato creato.' : 'il nuovo elemento è stato creato.');
-    if (label === 'Operazione riuscita') return book && operation.route.startsWith('DELETE ')
+    if (label === t('Creazione riuscita')) return 'Il server conferma che ' + (book ? 'il libro è stato creato.' : 'il nuovo elemento è stato creato.');
+    if (label === t('Operazione riuscita')) return book && operation.route.startsWith('DELETE ')
       ? 'Il server conferma che il libro è stato eliminato.' : 'Il server conferma che l’operazione è riuscita.';
-    if (label === 'Dati non validi') return 'Il server rifiuta la richiesta perché i dati inviati non sono validi.';
-    if (label === 'Elemento non trovato') return book ? 'Il server avvisa la pagina che il libro richiesto non è stato trovato.'
+    if (label === t('Dati non validi')) return 'Il server rifiuta la richiesta perché i dati inviati non sono validi.';
+    if (label === t('Elemento non trovato')) return book ? 'Il server avvisa la pagina che il libro richiesto non è stato trovato.'
       : 'Il server avvisa l’app che l’elemento richiesto non è stato trovato.';
-    if (label === 'Problema sul server') return 'Si verifica un problema durante l’operazione e il server restituisce un errore.';
-    if (label === 'Risposta del server') return 'Il server conclude questo passaggio con una risposta.';
+    if (label === t('Problema sul server')) return 'Si verifica un problema durante l’operazione e il server restituisce un errore.';
+    if (label === t('Risposta del server')) return 'Il server conclude questo passaggio con una risposta.';
     return 'Il server risponde alla richiesta. Esito: ' + label.toLowerCase() + '.';
   }
   if (detail?.storage) {
@@ -171,23 +188,25 @@ function describe(ref, operation) {
 }
 
 function bookingPaths(model, operation) {
+  const { steps } = booking;
+  const [request, create, read, check] = steps.map(([name]) => name);
   const nodes = new Map(steps.map(([name]) => [name, model.nodes.find(node => node.kind === 'function' && node.name === name)]));
   const edge = (from, to, phase) => operation.refs.find(ref => ref.from === nodes.get(from) && ref.to === nodes.get(to) && ref.phase === phase);
   const edges = [
-    [edge('inviaRichiesta', 'creaPrenotazione', 'request')],
-    [edge('creaPrenotazione', 'leggiPosti', 'request')],
-    [edge('leggiPosti', 'creaPrenotazione', 'response'), edge('creaPrenotazione', 'verificaDisponibilita', 'request')],
-    [edge('verificaDisponibilita', 'creaPrenotazione', 'response')],
-    [edge('creaPrenotazione', 'inviaRichiesta', 'response')],
+    [edge(request, create, 'request')],
+    [edge(create, read, 'request')],
+    [edge(read, create, 'response'), edge(create, check, 'request')],
+    [edge(check, create, 'response')],
+    [edge(create, request, 'response')],
   ];
   return [false, true].map(accepted => ({
-    label: accepted ? 'Accettata · 2 posti richiesti' : 'Rifiutata · 3 posti richiesti',
-    outcome: accepted ? 'Prenotazione accettata' : 'Posti insufficienti',
+    label: accepted ? t('Accettata · 2 posti richiesti') : t('Rifiutata · 3 posti richiesti'),
+    outcome: accepted ? t('Prenotazione accettata') : t('Posti insufficienti'),
     steps: steps.map(([name, description, line], index) => {
       const node = nodes.get(name);
       let action = description;
-      if (accepted && index === 0) action = 'L’utente chiede due posti.';
-      if (accepted && index === 3) action = 'Due posti disponibili bastano per una richiesta di due.';
+      if (accepted && index === 0) action = t('L’utente chiede due posti.');
+      if (accepted && index === 3) action = t('Due posti disponibili bastano per una richiesta di due.');
       if (accepted && index === 4) action = 'Il servizio restituisce “Prenotazione accettata”.';
       return { node, source: node, action, line: accepted && index === 4 ? node.end - 1 : line, edges: edges[index].filter(Boolean) };
     }),

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add a portable Windows preview with a dedicated workspace, restored projects, and a system backdrop where supported.
+- Add fullscreen graph exploration with floating tools and operation panels. Follow an operation directly on the fullscreen graph.
+- Add configurable keyboard shortcuts, including graph recentering and separate fullscreen entry and exit bindings.
+- Keep fullscreen settings interactive and prompt to save or discard pending changes when dismissed.
+- Add an Italian/English language selector and localize the built-in reservation project down to its source files and function names.
 - Add an interactive introduction and a separate workspace with project navigation, grouped graph tools, light and dark themes, and saved graph appearance.
 - Find commands, operations, files, and functions with Quick Actions. Graph searches center the result and open its source.
 - Focus on a graph node, expand its neighbors one level at a time, and inspect the source evidence behind visible connections.
@@ -23,5 +28,5 @@
 - Try isolated exercises and export project or operation guides as PDFs.
 - Run source checks, unit tests and a Chromium smoke test locally or through GitHub Actions.
 
-The interface currently uses Italian labels. See [Current limitations](README.md#current-limitations) for the scope of the static analyzer.
+See [Current limitations](README.md#current-limitations) for the scope of the static analyzer.
 

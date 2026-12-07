@@ -8,7 +8,7 @@
 [![Node.js: 22+][node-badge]][quick-start-link]
 [![Analysis: Local][analysis-badge]][privacy-link]
 
-Open a local folder or a public GitHub repository, follow an operation across files, and jump to the source behind a connection. Analysis runs in the browser. The current interface is in Italian.
+Open a local folder or a public GitHub repository, follow an operation across files, and jump to the source behind a connection. ClearCode analyzes source code on your device and runs in a browser or as a Windows desktop preview.
 
 [Quick start](#quick-start) · [What you can do](#what-you-can-do) · [How it works](#how-it-works) · [Contributing](CONTRIBUTING.md) · [Releases](https://github.com/saveriobutright/ClearCode/releases)
 
@@ -27,16 +27,33 @@ npm start
 
 Open [the introduction](http://127.0.0.1:4173/) for a short interactive tour, or go straight to [the workspace](http://127.0.0.1:4173/workspace). Select **Segui una prenotazione** to step through the built-in reservation demo, then switch the outcome to see the other branch.
 
+Use the **IT / EN** selector to switch between Italian and English. The built-in reservation demo has localized source files and identifiers for both languages. Imported source stays in its original language.
+
 - **Local project:** Choose **Apri progetto → Apri cartella** and select a folder.
 - **Public repository:** Choose **Apri progetto → Importa da GitHub** and paste a repository URL. The import dialog includes a Book Store example with create and delete operations.
 
 On Windows, if PowerShell blocks the npm script shim, use `npm.cmd ci` and `npm.cmd start`.
+
+### Windows desktop preview
+
+From the repository folder on Windows x64, run:
+
+```powershell
+npm.cmd ci
+npm.cmd run build:desktop
+& ".\dist\ClearCode-win32-x64\ClearCode.exe"
+```
+
+The first build downloads a pinned Electron runtime. The portable ZIP at `dist/ClearCode-win32-x64.zip` includes the runtime. Extract the entire archive before launching the executable on another machine.
+
+The desktop preview opens in the workspace and restores the last saved project from a separate desktop profile. It uses Desktop Acrylic on Windows 11 22H2 or later and attempts Windows composition blur on older builds. ClearCode uses its own tinted background when system blur is unavailable.
 
 ## What you can do
 
 | Feature | What it gives you |
 | --- | --- |
 | **3D project graph** | Rotate and zoom. Switch between **Macroaree** and **File**, and choose which connections to display. |
+| **Fullscreen workspace** | Explore with floating panels for project tools and operations. Follow a selected operation on the same graph with step controls and source alongside it. Save or discard pending settings changes when closing the fullscreen settings panel. |
 | **Search and focus** | Press `Ctrl+K` or `Cmd+K` to find commands, operations, files, or functions. Select a code result to center it and open its source. Use **Metti a fuoco** to explore the selected node’s neighbors one level at a time. |
 | **Connection evidence** | Click a graph arrow or use **Esamina le frecce della vista**. See whether the link was resolved or inferred and jump to its source line when available. |
 | **Recent projects** | Reopen up to five imported projects from **Progetti recenti**, with their selected operation, node, and view. Saved copies can be reopened offline. |
@@ -46,11 +63,11 @@ On Windows, if PowerShell blocks the npm script shim, use `npm.cmd ci` and `npm.
 | **Interactive exercises** | Change inputs or edit a supported function in isolation and see which branches it takes. |
 | **Guides and PDF export** | Read a project overview or an operation-specific guide and download the current view as a PDF. |
 
-**Keyboard shortcuts.** `Ctrl+K` or `Cmd+K` opens quick actions, `Alt+G` opens GitHub import, `Alt+O` opens the folder picker, and `Alt+←` moves up one level in the graph.
+**Default shortcuts.** `Ctrl+K` or `Cmd+K` opens quick actions, `F` enters graph fullscreen, `Esc` exits it, and `Space` recenters the graph. Use **Keyboard shortcuts** in Quick Actions or graph settings to customize the bindings.
 
 ## How it works
 
-A loopback HTTP server serves the application. A Web Worker analyzes imported files in the browser with the TypeScript compiler and the Svelte parser. The graph and guide use the same analysis model.
+A loopback HTTP server serves the web app. The desktop preview serves packaged assets through a local Electron protocol. Both use a Web Worker with the TypeScript compiler and the Svelte parser and share the analysis model behind the graph and guide.
 
 | Path | Responsibility |
 | --- | --- |
@@ -59,6 +76,7 @@ A loopback HTTP server serves the application. A Web Worker analyzes imported fi
 | [`src/guide/`](src/guide/) | Project and operation reports, plus PDF export |
 | [`src/import/`](src/import/) | Local folder and GitHub imports, browser-local project snapshots |
 | [`src/ui/`](src/ui/) | Application shell, inspector, controls, styles, and built-in demo |
+| [`desktop/`](desktop/) | Electron window, local asset protocol, and Windows backdrop integration |
 | [`server.mjs`](server.mjs) | Local HTTP server |
 
 ## Development checks
@@ -76,7 +94,7 @@ GitHub Actions runs these checks on pushes to `main` and pull requests targeting
 
 ## Privacy and network
 
-Local source files are analyzed on your device. Recent projects include a copy of the imported source in browser storage. Remove a project from **Progetti recenti** to delete its saved copy. Storage is specific to the browser profile and the app’s local address.
+Local source files are analyzed on your device. Recent projects include a copy of the imported source in local app storage. Remove a project from **Progetti recenti** to delete its saved copy. The desktop preview uses its own profile. Web storage is specific to the browser profile and the app's local address.
 
 The demo and local folder imports work offline once dependencies are installed. GitHub imports download public source files. To inspect a private repository, import a local checkout. Selecting the optional Satoshi font contacts Fontshare.
 

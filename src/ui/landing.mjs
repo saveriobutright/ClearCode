@@ -1,3 +1,4 @@
+import { t } from '../i18n.mjs';
 import { createLandingScene } from './landing-scene.mjs';
 import { loadSatoshi } from './interface.mjs';
 
@@ -27,7 +28,7 @@ async function selectFont(button) {
   if (!await satoshi) {
     satoshi = undefined;
     if (root.dataset.view !== 'satoshi') return;
-    status.textContent = 'Satoshi non disponibile da Fontshare. In uso Inter.';
+    status.textContent = t('Satoshi non disponibile da Fontshare. In uso Inter.');
     status.classList.remove('visually-hidden');
   }
 }
@@ -54,10 +55,10 @@ new ResizeObserver(updateMask).observe(choices);
 updateMask();
 
 const steps = [
-  ['ClearCode', 'Capisci il codice.', 'Trasforma una repository in una mappa 3D interattiva. Esplora la struttura del progetto e segui le operazioni fino alle righe di codice che le fanno funzionare.'],
-  ['Architettura', "Leggi l’architettura.", 'Ogni sfera raccoglie una parte del progetto, come interfaccia, servizi o dati. Entra in una macroarea per vedere i file e capire come sono collegati.'],
-  ['Operazioni', "Segui un’operazione.", 'Parti da un’azione, come fare una prenotazione. Segui le frecce dalla richiesta alla risposta e apri il codice a ogni passaggio.'],
-  ['Il tuo progetto', 'Prova ClearCode.', 'Apri una cartella locale, importa una repository pubblica da GitHub oppure esplora la demo di prenotazione.'],
+  ['ClearCode', t('Capisci il codice.'), t('Trasforma una repository in una mappa 3D interattiva. Esplora la struttura del progetto e segui le operazioni fino alle righe di codice che le fanno funzionare.')],
+  [t('Architettura'), t("Leggi l’architettura."), t('Ogni sfera raccoglie una parte del progetto, come interfaccia, servizi o dati. Entra in una macroarea per vedere i file e capire come sono collegati.')],
+  [t('Operazioni'), t("Segui un’operazione."), t('Parti da un’azione, come fare una prenotazione. Segui le frecce dalla richiesta alla risposta e apri il codice a ogni passaggio.')],
+  [t('Il tuo progetto'), t('Prova ClearCode.'), t('Apri una cartella locale, importa una repository pubblica da GitHub oppure esplora la demo di prenotazione.')],
 ];
 const landing = document.querySelector('.landing');
 const scene = createLandingScene(landing.querySelector('canvas'));
@@ -85,7 +86,7 @@ function showCopy() {
   progress.textContent = `${chapter} · 0${step + 1} / 04`;
   heading.textContent = title;
   description.textContent = body;
-  nextLabel.textContent = step === 0 ? 'Scopri di più' : 'Avanti';
+  nextLabel.textContent = step === 0 ? t('Scopri di più') : t('Avanti');
   next.toggleAttribute('data-celebrate', step === 0);
   if (step === 0 && document.activeElement === previous) next.focus({ preventScroll: true });
   previous.hidden = step === 0;
@@ -98,7 +99,7 @@ function setBusy(busy) {
 
 function showOverview() {
   landing.dataset.phase = 'overview';
-  nextLabel.textContent = 'Iniziamo';
+  nextLabel.textContent = t('Iniziamo');
   next.setAttribute('data-celebrate', '');
   setBusy(false);
 }

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
+    "build:desktop": "node scripts/build-desktop.mjs",
     "lint": "node scripts/lint.mjs",
     "test": "node --test tests/unit/*.test.mjs",
     "test:browser": "node --test tests/browser/*.test.mjs"

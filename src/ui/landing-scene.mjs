@@ -1,8 +1,9 @@
+import { t } from '../i18n.mjs';
 const spheres = [
   { center: [0, 0, 0], hue: 169, label: 'ClearCode' },
-  { center: [6, 1.5, 3.8], hue: 244, label: 'Architettura' },
-  { center: [12, -1.35, 7.6], hue: 298, label: 'Operazioni' },
-  { center: [18, 1.25, 11.4], hue: 20, label: 'Il tuo progetto' },
+  { center: [6, 1.5, 3.8], hue: 244, label: t('Architettura') },
+  { center: [12, -1.35, 7.6], hue: 298, label: t('Operazioni') },
+  { center: [18, 1.25, 11.4], hue: 20, label: t('Il tuo progetto') },
 ];
 const radius = 1.6;
 const near = .15;

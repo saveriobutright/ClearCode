@@ -1,3 +1,5 @@
+import { matchesShortcut } from '../ui/shortcuts.mjs';
+
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const cellWidth = 2.3;
 const rowHeight = .64;
@@ -39,7 +41,7 @@ export function createScene(canvas, select, { centerY = .5, overviewZoom = 1, se
   }
   theme();
   new MutationObserver(() => { theme(); setPalette(); draw(); }).observe(document.documentElement,
-    { attributes: true, attributeFilter: ['data-theme', 'data-view'] });
+    { attributes: true, attributeFilter: ['data-theme', 'data-view', 'data-palette'] });
   document.fonts.addEventListener('loadingdone', draw);
   function setPalette() {
     regions.forEach(region => { region.color = palette[region.colorIndex]; });
@@ -58,6 +60,21 @@ export function createScene(canvas, select, { centerY = .5, overviewZoom = 1, se
     panX = 0;
     panY = 0;
     draw();
+  }
+
+  function recenter() {
+    interrupt();
+    const fromX = panX, fromY = panY;
+    const start = performance.now();
+    function advance(now) {
+      const progress = motion.matches ? 1 : clamp((now - start) / 230, 0, 1);
+      const remaining = (1 - progress) ** 3;
+      panX = fromX * remaining;
+      panY = fromY * remaining;
+      draw();
+      animation = progress < 1 ? requestAnimationFrame(advance) : undefined;
+    }
+    advance(start);
   }
 
   function set(layout, { showLinks = true } = {}) {
@@ -552,17 +569,19 @@ export function createScene(canvas, select, { centerY = .5, overviewZoom = 1, se
     zoomBy(-Math.sign(event.deltaY), event.offsetX, event.offsetY);
   }, { passive: false });
   canvas.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const key = event.key;
-    if (key === '0') reset();
-    else if (key === '+' || key === '=') zoomBy(1);
-    else if (key === '-' || key === '−') zoomBy(-1);
-    else if (key.startsWith('Arrow')) {
+    if (matchesShortcut(event, 'reset')) reset();
+    else if (matchesShortcut(event, 'center')) recenter();
+    else if (matchesShortcut(event, 'zoomIn')) zoomBy(1);
+    else if (matchesShortcut(event, 'zoomOut')) zoomBy(-1);
+    else {
+      const dx = Number(matchesShortcut(event, 'rotateRight')) - Number(matchesShortcut(event, 'rotateLeft'));
+      const dy = Number(matchesShortcut(event, 'rotateDown')) - Number(matchesShortcut(event, 'rotateUp'));
+      if (!dx && !dy) return;
       interrupt();
-      yaw += key === 'ArrowLeft' ? -.15 : key === 'ArrowRight' ? .15 : 0;
-      pitch += key === 'ArrowUp' ? -.15 : key === 'ArrowDown' ? .15 : 0;
+      yaw += dx * .15;
+      pitch += dy * .15;
       draw();
-    } else return;
+    }
     event.preventDefault();
   });
   function center(node) {
@@ -585,7 +604,7 @@ export function createScene(canvas, select, { centerY = .5, overviewZoom = 1, se
     }
     advance(start);
   }
-  return { reset, set, zoomBy, travel, stopGuide, center, focus(node) { focused = node; draw(); },
+  return { reset, recenter, set, zoomBy, travel, stopGuide, center, focus(node) { focused = node; draw(); },
     setAppearance(value) { appearance = value; draw(); } };
 }
 

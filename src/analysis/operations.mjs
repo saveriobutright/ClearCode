@@ -1,5 +1,6 @@
 import { words } from './teaching.mjs';
 import { normalizePath } from './readme.mjs';
+import { isEnglish, t } from '../i18n.mjs';
 
 const methods = new Set(['get', 'post', 'put', 'patch', 'delete']);
 const outputMethods = new Set(['json', 'send', 'sendStatus', 'end', 'redirect']);
@@ -15,6 +16,18 @@ export function describeHttpOperation(method, path, sourceLabel, returnsWelcome)
   const detail = segments.at(-1) === ':param' || /^\d+$/.test(segments.at(-1) ?? '');
   const segment = segments.at(detail ? -2 : -1);
   const resource = resources.get(segment?.toLowerCase());
+  if (isEnglish) {
+    if (!segments.length && method === 'get') {
+      return returnsWelcome
+        ? { title: 'Welcome message', lead: 'The server returns its welcome message.', requestPurpose: 'get the welcome message' }
+        : { title: 'Home endpoint response', lead: 'See what the server returns at its main address.', requestPurpose: 'get the response from the main address' };
+    }
+    const singular = { books: 'book', products: 'product', users: 'user', orders: 'order' };
+    const subject = singular[segment] && (detail || method !== 'get') ? singular[segment] : words(segment ?? 'project');
+    const action = { get: detail ? 'Read' : 'List', post: 'Create', put: 'Update', patch: 'Update', delete: 'Delete' }[method];
+    return { title: sourceLabel && !/\b(?:GET|POST|PUT|PATCH|DELETE)\s+\/|^\/\S/i.test(sourceLabel) ? sourceLabel : action + ' ' + subject,
+      lead: 'Follow the request through the server to its response.', requestPurpose: action.toLowerCase() + ' ' + subject };
+  }
   if (!segments.length && method === 'get') {
     return returnsWelcome
       ? { title: 'Messaggio di benvenuto', lead: 'Il server restituisce il messaggio di benvenuto.', requestPurpose: 'ottenere il messaggio di benvenuto' }
@@ -220,15 +233,17 @@ export function discoverOperations(model, sample, entrypoint) {
 
   if (entrypoint) {
     trace({ id: 'manual:' + entrypoint.path + ':' + entrypoint.start + ':' + entrypoint.name,
-      title: entrypoint.behavior?.title ?? 'Da ' + entrypoint.name, start: [entrypoint], evidence: entrypoint, evidenceLine: entrypoint.start,
-      lead: entrypoint.behavior?.summary ?? 'Percorso ricostruito a partire dalla funzione selezionata.' });
+      title: (!isEnglish && entrypoint.behavior?.title) || t('Da') + ' ' + entrypoint.name, start: [entrypoint], evidence: entrypoint, evidenceLine: entrypoint.start,
+      lead: (!isEnglish && entrypoint.behavior?.summary) || t('Percorso ricostruito a partire dalla funzione selezionata.') });
     return operations;
   }
 
   if (sample) {
-    const first = model.nodes.find(node => node.name === 'inviaRichiesta');
-    if (first) trace({ id: 'booking', title: 'Prenotazione', start: [first],
-      evidence: first, lead: 'Parti dal numero di posti richiesti e segui i dati fino all’esito della prenotazione.' });
+    const first = model.nodes.find(node => ['inviaRichiesta', 'requestReservation'].includes(node.name));
+    const english = first?.name === 'requestReservation';
+    if (first) trace({ id: 'booking', title: english ? 'Reservation' : 'Prenotazione', start: [first],
+      evidence: first, lead: english ? 'Start with the requested seat count and follow the data to the reservation outcome.'
+        : "Parti dal numero di posti richiesti e segui i dati fino all'esito della prenotazione." });
     return operations;
   }
 
@@ -328,19 +343,19 @@ export function discoverOperations(model, sample, entrypoint) {
     if (seenTriggers.has(trigger.to) || fileOf(trigger.to)?.parent.support || trigger.to.test) continue;
     if (screens.size && trigger.from.path.endsWith('.svelte') && !screens.has(fileOf(trigger.from))) continue;
     seenTriggers.add(trigger.to);
-    const title = trigger.to.behavior?.title || trigger.control || words(trigger.to.name);
+    const title = (!isEnglish && trigger.to.behavior?.title) || trigger.control || words(trigger.to.name);
     trace({ id: 'event:' + trigger.from.path + ':' + trigger.line + ':' + trigger.name + ':' + trigger.to.name,
       title, start: [trigger.to], initial: [triggerStep(trigger)],
-      evidence: trigger.from, evidenceLine: trigger.line, lead: trigger.to.behavior?.summary ?? 'L’operazione parte da un’interazione con la schermata.' });
+      evidence: trigger.from, evidenceLine: trigger.line, lead: (!isEnglish && trigger.to.behavior?.summary) || t("L'operazione parte da un'interazione con la schermata.") });
   }
   const candidates = model.nodes.filter(node => node.kind === 'function' && !node.test && !fileOf(node)?.parent.support
     && !seenTriggers.has(node)
     && (!callers.has(node) || node.behavior?.exposed) && (node.public || /^(handle|on[A-Z])/.test(node.name))
     && (node.returnsValue || callsBySource.get(node)?.some(call => call.to || call.receiverFile)));
   for (const [index, node] of candidates.slice(0, 40 - operations.length).entries()) {
-    const title = node.behavior?.title ?? words(node.name);
+    const title = (!isEnglish && node.behavior?.title) || words(node.name);
     trace({ id: 'function-' + index, title, start: [node], evidence: node,
-      lead: node.behavior?.summary ?? 'Percorso che parte da questo punto del codice.' });
+      lead: (!isEnglish && node.behavior?.summary) || t('Percorso che parte da questo punto del codice.') });
   }
   return operations;
 }

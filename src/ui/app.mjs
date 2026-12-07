@@ -1,3 +1,4 @@
+import { isEnglish, language, t } from '../i18n.mjs';
 import { analyze } from '../analysis/analysis.mjs';
 import { discoverOperations } from '../analysis/operations.mjs';
 import { createScene } from '../graph/scene.mjs';
@@ -6,9 +7,11 @@ import { downloadGuidePdf } from '../guide/guide-pdf.mjs';
 import { renderReport } from '../guide/report.mjs';
 import { createProjectImporter } from '../import/project-importer.mjs';
 import { recentProjects } from '../import/recent-projects.mjs';
-import { demo, demoConcepts } from './demo.mjs';
+import { booking } from './demo.mjs';
 import { createJourney } from './booking-journey.mjs';
 import { createConnectionsPanel } from './connections-panel.mjs';
+import { installGraphFullscreen } from './graph-fullscreen.mjs';
+import { installShortcutSettings, matchesShortcut } from './shortcuts.mjs';
 import { $, button, el } from './dom.mjs';
 import { renderDemoExercise } from './exercise-panel.mjs';
 import { renderInspector } from './inspector.mjs';
@@ -49,7 +52,7 @@ function refreshRecents() {
     $('#recent-list').replaceChildren(...entries.map(entry => {
       const row = el('div', undefined, 'recent-row');
       const openRecent = button(entry.title, () => importer.restore(() => recentProjects.read(entry.id)));
-      openRecent.append(el('small', entry.source));
+      openRecent.append(el('small', t(entry.source)));
       const forget = button('×', async () => {
         try {
           await recentProjects.remove(entry.id);
@@ -57,9 +60,9 @@ function refreshRecents() {
           if (recentProjects.active() === entry.id) recentProjects.remember();
           await refreshRecents();
           ($('#recent-projects').hidden ? $('#open-project') : $('#recent-projects summary')).focus();
-        } catch { toast('Impossibile rimuovere il progetto recente.', { error: true }); }
+        } catch { toast(t('Impossibile rimuovere il progetto recente.'), { error: true }); }
       });
-      forget.setAttribute('aria-label', 'Rimuovi dai recenti: ' + entry.title);
+      forget.setAttribute('aria-label', t('Rimuovi dai recenti') + ': ' + entry.title);
       row.append(openRecent, forget);
       return row;
     }));
@@ -89,19 +92,19 @@ function loadProject({ id, source, title, model: result, isDemo = false, omitted
   };
   const manual = remap(prior?.manual);
   if (manual) operations.push(...discoverOperations(model, sample, manual));
-  view = createGraphView(result, isDemo ? demoConcepts : new Map(), operations);
+  view = createGraphView(result, isDemo ? booking.concepts : new Map(), operations);
   operation = operations.find(item => item.id === prior?.operation)
     ?? (manual && operations.find(item => item.id.startsWith('manual:')));
   const callsBySource = new Map([...Map.groupBy(model.calls, call => call.from)]
     .map(([node, calls]) => [node, Map.groupBy(calls, call => call.line)]));
   edgeReferences = { imports: new Set(model.imports), callsBySource };
   searchEntries = model.nodes.filter(node => node.kind === 'file' || node.kind === 'function')
-    .map(node => ({ label: node.name, detail: (node.kind === 'file' ? 'File' : 'Funzione') + ' · ' + node.path
+    .map(node => ({ label: node.name, detail: (node.kind === 'file' ? 'File' : t('Funzione')) + ' · ' + node.path
       + (node.kind === 'function' ? ':' + node.start : ''), keywords: view.titleFor(node, 'general'), run: () => revealNode(node, node.start) }));
   for (const control of document.querySelectorAll('.view-mode button')) control.setAttribute('aria-pressed', String(control.value === mode));
   updateOperationControls(true);
   $('#project').textContent = name;
-  $('#scope').textContent = sample ? 'Progetto di esempio' : 'Progetto importato';
+  $('#scope').textContent = sample ? t('Progetto di esempio') : t('Progetto importato');
   renderProjectStatus(omitted, warnings);
   $('#graph-skeleton').hidden = true;
   const node = remap(prior?.selection);
@@ -117,17 +120,20 @@ function loadProject({ id, source, title, model: result, isDemo = false, omitted
   $('#show-exercise').hidden = !sample;
   renderDemoExercise(ts, sample);
   if (!$('#guide').hidden) updateGuide();
-  recentProjects.remember(id);
-  if (id) recentProjects.save({ id, source, title, model: result, omitted, warnings }, currentView())
-    .then(refreshRecents).catch(() => {
-      if (projectId === id) toast('Il progetto è aperto, ma la copia locale non è stata salvata.', { error: true });
+  if (!id) recentProjects.remember();
+  else recentProjects.save({ id, source, title, model: result, omitted, warnings }, currentView())
+    .then(() => {
+      if (projectId === id) recentProjects.remember(id);
+      return refreshRecents();
+    }).catch(() => {
+      if (projectId === id) toast(t('Il progetto è aperto, ma la copia locale non è stata salvata.'), { error: true });
     });
 }
 
 function renderProjectStatus(omitted, warnings) {
   const status = $('#status');
   const oldValues = new Map([...status.querySelectorAll('[data-stat]')].map(item => [item.dataset.stat, item.textContent]));
-  const quantities = new Intl.NumberFormat('it');
+  const quantities = new Intl.NumberFormat(language);
   const figures = [
     [model.files.size, 'file'],
     [model.nodes.filter(node => node.kind === 'function').length, 'funzioni e metodi', 'funzione o metodo'],
@@ -145,15 +151,18 @@ function renderProjectStatus(omitted, warnings) {
     number.dataset.stat = caption;
     if (prior && prior !== value) number.dataset.before = prior;
     number.append(el('span', value));
-    status.append(number, ' ' + (count === 1 && singular ? singular : caption));
+    const label = count === 1 && singular ? singular : caption;
+    status.append(number, ' ' + (isEnglish && label === 'file' && count !== 1 ? 'files' : t(label)));
   }
-  if (model.warnings.length) status.append(' · Script Svelte non leggibili: ' + model.warnings.join(', '));
+  if (model.warnings.length) status.append(' · ' + t('Script Svelte non leggibili') + ': ' + model.warnings.join(', '));
   if (warnings.length) status.append(' · ' + warnings.join(' · '));
-  if (omitted) status.append(' · ' + quantities.format(omitted) + ' file esclusi (generati o oltre i limiti)');
+  if (omitted) status.append(' · ' + quantities.format(omitted) + ' ' + t('file esclusi (generati o oltre i limiti)'));
 }
 
 function inspectFromMap(node) {
+  if (journey.pickEmbedded(node)) return;
   inspect(node);
+  fullscreen.showDetails();
   const panel = $('#inspector');
   if (narrowWorkspace.matches) panel.scrollIntoView({ block: 'start' });
 }
@@ -163,13 +172,14 @@ function inspect(node) {
 }
 
 function setLayout() {
+  journey.stopEmbedded(false);
   layout = focusView ? view.neighborhood(focusView.anchor, focusView.depth, mode, operation)
     : view.layout(scope, mode, operation, linkMode);
   scene.set(layout);
   connections.set(layout, node => view.titleFor(node, mode, operation), edgeReferences);
   $('#focus-controls').hidden = !focusView;
   if (focusView) {
-    $('#focus-status').textContent = view.titleFor(focusView.anchor, mode, operation) + ' · Livello ' + focusView.depth;
+    $('#focus-status').textContent = view.titleFor(focusView.anchor, mode, operation) + ' · ' + t('Livello') + ' ' + focusView.depth;
     $('#focus-expand').disabled = !layout.canExpand;
   }
 }
@@ -239,7 +249,7 @@ function open(node, line, keepScope = false) {
     inScope: scope === node,
   });
   if (node.kind !== 'root') {
-    const focus = button('Metti a fuoco', () => focusOn(node));
+    const focus = button(t('Metti a fuoco'), () => focusOn(node));
     if (node === focusView?.anchor) focus.disabled = true;
     inspector.querySelector('h2').after(focus);
   }
@@ -259,7 +269,7 @@ function followFrom(node) {
 function renderTrace(panel) {
   const current = sample ? operations.find(item => item.id === 'booking') : operation;
   if (!current) return;
-  const control = button(sample ? 'Segui una prenotazione' : 'Segui il percorso', () => journey.open(model, view, current, mode, operations));
+  const control = button(sample ? t('Segui una prenotazione') : t('Segui il percorso'), () => startJourney(current));
   control.classList.add('primary');
   control.setAttribute('aria-haspopup', 'dialog');
   panel.append(control);
@@ -268,7 +278,7 @@ function renderTrace(panel) {
 function updateOperationControls(rebuild = false) {
   for (const select of [$('#operation'), $('#guide-operation')]) {
     if (rebuild) {
-      const overview = el('option', 'Tutte le operazioni');
+      const overview = el('option', t('Tutte le operazioni'));
       overview.value = '';
       select.replaceChildren(overview, ...operations.map(item => {
         const option = el('option', item.title);
@@ -281,6 +291,7 @@ function updateOperationControls(rebuild = false) {
   }
   $('#legend').hidden = !operation;
   $('#operation-empty').hidden = Boolean(operations.length);
+  fullscreen.refresh(rebuild);
 }
 
 function selectOperation(id, withUndo = false) {
@@ -289,7 +300,7 @@ function selectOperation(id, withUndo = false) {
   operation = operations.find(item => item.id === id);
   if (withUndo) {
     const project = model;
-    toast(operation?.title ?? 'Panoramica ripristinata', { undo: () => {
+    toast(operation?.title ?? t('Panoramica ripristinata'), { undo: () => {
       if (model === project && (operation?.id ?? '') === id) selectOperation(previous);
     } });
   }
@@ -300,7 +311,8 @@ function selectOperation(id, withUndo = false) {
   if (!$('#guide').hidden) updateGuide();
 }
 
-function showGuide() {
+async function showGuide() {
+  await fullscreen.exit();
   $('#workspace-resources').open = true;
   $('#guide').hidden = false;
   $('#show-guide').setAttribute('aria-expanded', 'true');
@@ -323,12 +335,24 @@ $('#project-sources').addEventListener('click', event => {
 }, { capture: true });
 function openDemo() {
   importer.cancel();
-  loadProject({ title: 'Prenotazione di posti', model: analyze(ts, demo), isDemo: true });
+  const model = analyze(ts, booking.files);
+  if (isEnglish) {
+    const labels = { interface: 'Interface', services: 'Services', data: 'Data' };
+    model.root.name = 'Project';
+    for (const area of model.root.children) area.label = labels[area.name] ?? area.label;
+  }
+  loadProject({ title: t('Prenotazione di posti'), model, isDemo: true });
 }
 $('#demo').addEventListener('click', openDemo);
 const settings = $('#graph-settings');
+const settingsHome = settings.parentElement;
+const settingsLayer = $('#immersive-settings-layer');
+const settingsForm = $('#graph-settings-form');
+const confirmation = $('#graph-settings-confirm');
 const detail = $('#graph-detail');
 const links = $('#graph-links');
+let draftAppearance, afterSettings;
+let inertBehindSettings = [];
 const modes = document.querySelectorAll('.view-mode button');
 for (const control of modes) control.addEventListener('click', () => changeView(control.value, linkMode));
 $('#edit-view').addEventListener('click', () => {
@@ -337,11 +361,61 @@ $('#edit-view').addEventListener('click', () => {
   links.value = linkMode;
   openDialog(settings, detail);
 });
-$('#cancel-view').addEventListener('click', () => settings.close());
-$('#graph-settings-form').addEventListener('submit', event => {
-  event.preventDefault();
-  settings.close();
+function applySettings() {
+  if (draftAppearance) {
+    appearance = draftAppearance;
+    saveAppearance();
+  }
   changeView(detail.value, links.value);
+  settings.close();
+}
+function dismissSettings(next = afterSettings) {
+  afterSettings = next;
+  const dirty = draftAppearance && (detail.value !== mode || links.value !== linkMode ||
+    Object.keys(appearanceInputs).some(key => draftAppearance[key] !== appearance[key]));
+  if (!dirty) {
+    settings.close();
+    return;
+  }
+  settingsForm.hidden = true;
+  confirmation.hidden = false;
+  $('#graph-settings-continue').focus();
+}
+settings.addEventListener('cancel', event => {
+  if (!draftAppearance) return;
+  event.preventDefault();
+  dismissSettings();
+});
+settingsLayer.addEventListener('click', event => {
+  if (event.target === settingsLayer) dismissSettings();
+});
+settings.addEventListener('keydown', event => {
+  if (!draftAppearance) return;
+  if (event.key === 'Escape' && !event.target.matches('select:open')) {
+    event.preventDefault();
+    dismissSettings();
+  }
+  if (event.key !== 'Tab') return;
+  const controls = [...settings.querySelectorAll('button:not(:disabled), select:not(:disabled), input:not(:disabled)')]
+    .filter(control => control.getClientRects().length);
+  const boundary = event.shiftKey ? controls.at(0) : controls.at(-1);
+  if (document.activeElement === boundary) {
+    event.preventDefault();
+    (event.shiftKey ? controls.at(-1) : controls.at(0)).focus();
+  }
+});
+$('#cancel-view').addEventListener('click', () => settings.requestClose());
+$('#graph-settings-discard').addEventListener('click', () => settings.close());
+$('#graph-settings-save').addEventListener('click', applySettings);
+$('#graph-settings-continue').addEventListener('click', () => {
+  afterSettings = undefined;
+  confirmation.hidden = true;
+  settingsForm.hidden = false;
+  detail.focus();
+});
+settingsForm.addEventListener('submit', event => {
+  event.preventDefault();
+  applySettings();
 });
 function changeView(nextMode, nextLinks) {
   if (!model || (mode === nextMode && linkMode === nextLinks)) return;
@@ -356,6 +430,10 @@ function changeView(nextMode, nextLinks) {
 }
 
 const appearanceDialog = $('#graph-appearance');
+const appearanceHome = appearanceDialog.parentElement;
+const appearanceFields = $('.appearance-fields');
+const resetAppearance = $('#reset-appearance');
+const immersiveAppearance = $('#immersive-appearance');
 const appearanceKey = 'clearcode.graph-appearance';
 const appearanceInputs = { region: $('#region-shape'), node: $('#node-shape'), nodeColor: $('#node-color'), edgeColor: $('#edge-color') };
 let savedAppearance;
@@ -378,7 +456,7 @@ function reflectAppearance() {
   const style = getComputedStyle(document.documentElement);
   for (const [key, input] of Object.entries(appearanceInputs)) {
     const token = key === 'nodeColor' ? '--graph-node' : '--graph-edge';
-    input.value = appearance[key] ?? style.getPropertyValue(token).trim();
+    input.value = (draftAppearance ?? appearance)[key] ?? style.getPropertyValue(token).trim();
   }
 }
 function saveAppearance() {
@@ -387,13 +465,17 @@ function saveAppearance() {
 }
 for (const [key, input] of Object.entries(appearanceInputs)) {
   input.addEventListener('input', () => {
-    appearance = { ...appearance, [key]: input.value };
-    saveAppearance();
+    if (draftAppearance) draftAppearance[key] = input.value;
+    else {
+      appearance = { ...appearance, [key]: input.value };
+      saveAppearance();
+    }
   });
 }
 for (const id of ['#graph-appearance-trigger', '#journey-appearance-trigger']) {
   const trigger = $(id);
   trigger.addEventListener('click', () => {
+    if (fullscreen.active()) $('.workspace').append(appearanceDialog);
     const { bottom, right } = trigger.getBoundingClientRect();
     appearanceDialog.style.setProperty('--appearance-top', Math.min(bottom + 8, Math.max(12, innerHeight - 335)) + 'px');
     appearanceDialog.style.setProperty('--appearance-left', Math.max(12, right - 390) + 'px');
@@ -401,12 +483,76 @@ for (const id of ['#graph-appearance-trigger', '#journey-appearance-trigger']) {
     openDialog(appearanceDialog, appearanceInputs.region);
   });
 }
-$('#reset-appearance').addEventListener('click', () => {
-  appearance = { region: 'sphere', node: 'sphere' };
-  saveAppearance();
+appearanceDialog.addEventListener('close', () => {
+  if (appearanceDialog.parentElement !== appearanceHome) appearanceHome.append(appearanceDialog);
+});
+resetAppearance.addEventListener('click', () => {
+  const defaults = { region: 'sphere', node: 'sphere' };
+  if (draftAppearance) draftAppearance = defaults;
+  else {
+    appearance = defaults;
+    saveAppearance();
+  }
   reflectAppearance();
 });
 updateAppearance();
+const fullscreen = installGraphFullscreen({
+  getOperations: () => operations,
+  follow: current => {
+    selectOperation(current.id);
+    startJourney(current);
+  },
+  onExit: () => journey.stopEmbedded(),
+  openSettings: () => {
+    if (!model) return;
+    draftAppearance = { ...appearance };
+    inertBehindSettings = [...settingsLayer.parentElement.children].filter(element => element !== settingsLayer && !element.inert);
+    for (const element of inertBehindSettings) element.inert = true;
+    settingsLayer.append(settings);
+    settingsLayer.hidden = false;
+    settings.setAttribute('aria-modal', 'true');
+    immersiveAppearance.hidden = false;
+    immersiveAppearance.append(appearanceFields, resetAppearance);
+    reflectAppearance();
+    detail.value = mode;
+    links.value = linkMode;
+    settings.show();
+    detail.focus({ preventScroll: true });
+  },
+});
+settings.addEventListener('close', () => {
+  if (draftAppearance) {
+    draftAppearance = undefined;
+    confirmation.hidden = true;
+    settingsForm.hidden = false;
+    appearanceDialog.append(appearanceFields, resetAppearance);
+    immersiveAppearance.hidden = true;
+    settingsHome.append(settings);
+    settings.removeAttribute('aria-modal');
+    settingsLayer.hidden = true;
+    for (const element of inertBehindSettings) element.inert = false;
+    inertBehindSettings = [];
+    if (fullscreen.active()) $('#immersive-settings').focus({ preventScroll: true });
+  }
+  const next = afterSettings;
+  afterSettings = undefined;
+  next?.();
+});
+function startJourney(current) {
+  let inline;
+  if (fullscreen.active()) {
+    fullscreen.hideOperations();
+    inline = {
+      scene, canvas: $('#graph'), host: $('#embedded-journey'),
+      onClose: () => {
+        setLayout();
+        scene.focus(selection);
+        $('#graph').focus({ preventScroll: true });
+      },
+    };
+  }
+  journey.open(model, view, current, mode, operations, inline);
+}
 $('#reset').addEventListener('click', scene.reset);
 $('#zoom-out').addEventListener('click', () => scene.zoomBy(-1));
 $('#zoom-in').addEventListener('click', () => scene.zoomBy(1));
@@ -427,7 +573,8 @@ $('#focus-exit').addEventListener('click', () => {
 });
 $('#try-demo').addEventListener('click', () => $('#demo').click());
 $('#show-guide').addEventListener('click', showGuide);
-$('#show-exercise').addEventListener('click', () => {
+$('#show-exercise').addEventListener('click', async () => {
+  await fullscreen.exit();
   const exercise = $('#demo-exercise');
   exercise.open = true;
   exercise.querySelector('summary').focus();
@@ -439,39 +586,53 @@ $('#close-guide').addEventListener('click', () => {
 });
 $('#print').addEventListener('click', () => {
   if ($('#guide').hidden) updateGuide();
-  downloadGuidePdf($('#report'), 'Codice-in-chiaro-' + (operation?.route ?? operation?.title ?? name));
-  toast('Download del PDF avviato');
+  downloadGuidePdf($('#report'), (isEnglish ? 'ClearCode-' : 'Codice-in-chiaro-') + (operation?.route ?? operation?.title ?? name));
+  toast(t('Download del PDF avviato'));
 });
 for (const select of [$('#operation'), $('#guide-operation')]) select.addEventListener('change', () => selectOperation(select.value, true));
 
 installDialogs();
+const showShortcuts = installShortcutSettings();
+$('#open-shortcuts').addEventListener('click', () => dismissSettings(showShortcuts));
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || $('dialog[open], :popover-open') ||
+      event.target.closest('input, textarea, select, button, summary, a, [contenteditable]')) return;
+  if (matchesShortcut(event, 'center')) {
+    event.preventDefault();
+    scene.recenter();
+  }
+});
 installCommandMenu(query => [
-  { label: 'Importa da GitHub', shortcut: 'Alt G', key: 'g', run: importer.openGitHub },
-  { label: 'Apri cartella', shortcut: 'Alt O', key: 'o', run: () => $('#folder').click() },
-  { label: 'Apri guida', run: () => showGuide() },
-  { label: 'Esporta PDF', run: () => $('#print').click() },
-  { label: 'Cambia tema', run: changeTheme },
-  { label: 'Ripristina vista', run: scene.reset },
-  { label: 'Torna alla panoramica', shortcut: 'Alt ←', key: 'arrowleft', run: () => {
+  { label: t('Importa da GitHub'), key: 'github', run: importer.openGitHub },
+  { label: t('Apri cartella'), key: 'folder', run: () => $('#folder').click() },
+  { label: t('Apri guida'), run: () => showGuide() },
+  { label: t('Esporta PDF'), run: () => $('#print').click() },
+  { label: t('Cambia tema'), run: changeTheme },
+  { label: t('Ripristina vista'), run: scene.reset },
+  { label: t('Centra il grafo'), run: scene.recenter },
+  { label: t('Scorciatoie da tastiera'), run: showShortcuts },
+  { label: t('Torna alla panoramica'), key: 'overview', run: () => {
     const parent = view.parent(selection, mode);
     open(parent ?? model.root);
   } },
-  { label: 'Apri demo', run: () => $('#demo').click() },
-  ...operations.map(item => ({ label: 'Operazione · ' + item.title, run: () => selectOperation(item.id, true) })),
+  { label: t('Apri demo'), run: () => $('#demo').click() },
+  ...operations.map(item => ({ label: t('Operazione') + ' · ' + item.title, run: () => selectOperation(item.id, true) })),
   ...(query ? searchEntries : []),
-].filter(command => model || command.key === 'g' || command.key === 'o' || command.label === 'Cambia tema'));
+].filter(command => model || command.key === 'github' || command.key === 'folder' || command.label === t('Cambia tema')));
 if (ts) {
   const active = recentProjects.active();
-  openDemo();
+  const openingProject = new URLSearchParams(location.search).has('open');
+  const restored = active && !openingProject && await importer.restore(() => recentProjects.read(active));
+  if (!restored) openDemo();
   refreshRecents();
-  if (new URLSearchParams(location.search).has('open')) {
+  if (openingProject) {
     history.replaceState(null, '', '/workspace');
     $('#open-project').focus({ preventScroll: true });
     $('#open-project').click();
-  } else if (active) importer.restore(() => recentProjects.read(active));
+  }
 }
 else {
-  $('#status').textContent = 'Il parser TypeScript non è disponibile. Esegui npm install e ricarica la pagina.';
+  $('#status').textContent = t('Il parser TypeScript non è disponibile. Esegui npm install e ricarica la pagina.');
   $('#graph-skeleton').hidden = true;
-  $('#inspector').replaceChildren(el('h2', 'Analisi non disponibile'), button('Ricarica pagina', () => location.reload()));
+  $('#inspector').replaceChildren(el('h2', t('Analisi non disponibile')), button(t('Ricarica pagina'), () => location.reload()));
 }

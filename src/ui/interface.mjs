@@ -1,3 +1,5 @@
+import { t } from '../i18n.mjs';
+import { matchesShortcut, shortcutLabel } from './shortcuts.mjs';
 const $ = selector => document.querySelector(selector);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const themePreference = 'codice-in-chiaro.theme';
@@ -5,11 +7,12 @@ let themeTransition, requestedTheme;
 
 export function installDialogs() {
   for (const dialog of document.querySelectorAll('dialog:has([data-close])')) {
-    dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+    const dismiss = () => dialog.requestClose();
+    dialog.querySelector('[data-close]').addEventListener('click', dismiss);
     dialog.addEventListener('click', event => {
       if (event.target !== dialog) return;
       const bounds = dialog.getBoundingClientRect();
-      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dismiss();
     });
     const grip = dialog.querySelector('.sheet-grip');
     const header = dialog.querySelector('.dialog-heading');
@@ -32,7 +35,7 @@ export function installDialogs() {
         gesture = undefined;
         dialog.classList.remove('dragging');
         dialog.style.removeProperty('--sheet-drag');
-        if (dismiss) dialog.close();
+        if (dismiss) dialog.requestClose();
       }
       handle.addEventListener('pointerup', finish);
       handle.addEventListener('pointercancel', finish);
@@ -49,7 +52,7 @@ function reflectTheme() {
   const dark = document.documentElement.dataset.theme === 'dark';
   const control = $('#theme-toggle');
   control.setAttribute('aria-pressed', String(dark));
-  control.setAttribute('aria-label', dark ? 'Attiva tema chiaro' : 'Attiva tema scuro');
+  control.setAttribute('aria-label', dark ? t('Attiva tema chiaro') : t('Attiva tema scuro'));
   control.title = control.getAttribute('aria-label');
 }
 
@@ -88,7 +91,7 @@ export function changeTheme() {
   else apply();
 }
 
-export function toast(message, { undo, error = false, action = 'Annulla' } = {}) {
+export function toast(message, { undo, error = false, action = t('Annulla') } = {}) {
   const stack = $('#toasts');
   while (stack.children.length >= 3) stack.firstElementChild.remove();
   const item = document.createElement('li');
@@ -128,13 +131,41 @@ export function installCommandMenu(getCommands) {
   const dialog = $('#commands');
   const filter = $('#command-search');
   const list = $('#command-results');
+  const trigger = $('#command-trigger');
   const searchable = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('it');
   let available = [];
   let index = 0;
+  let motion;
+  let closing = false;
 
-  function execute(command) {
+  function animate(direction) {
+    const anchor = trigger.getBoundingClientRect();
+    const target = dialog.getBoundingClientRect();
+    const x = anchor.right - target.right;
+    const y = anchor.top - target.top;
+    const bottom = Math.max(0, target.height - anchor.height);
+    const left = Math.max(0, target.width - anchor.width);
+    return dialog.animate([
+      { transform: `translate(${x}px, ${y}px)`, clipPath: `inset(0 0 ${bottom}px ${left}px round 10px)` },
+      { transform: 'translate(0, 0)', clipPath: 'inset(0 round 14px)' },
+    ], { direction, fill: direction === 'reverse' ? 'both' : 'none', duration: 290, easing: 'cubic-bezier(.22, 1, .34, 1)' });
+  }
+
+  async function close(run) {
+    if (!dialog.open || closing) return;
+    closing = true;
+    if (!reducedMotion.matches) {
+      dialog.classList.add('closing');
+      if (motion?.playState === 'running') motion.reverse();
+      else motion = animate('reverse');
+      await motion.finished.catch(() => {});
+    }
     dialog.close();
-    command.run();
+    motion?.cancel();
+    motion = undefined;
+    closing = false;
+    dialog.classList.remove('closing');
+    run?.();
   }
   function draw() {
     const query = searchable(filter.value.trim());
@@ -159,21 +190,21 @@ export function installCommandMenu(getCommands) {
         label.append(detail);
       }
       control.append(label);
-      if (item.shortcut) {
+      if (item.key) {
         const hint = document.createElement('kbd');
-        hint.textContent = item.shortcut;
+        hint.textContent = shortcutLabel(item.key);
         control.append(hint);
       }
-      control.addEventListener('click', () => execute(item));
+      control.addEventListener('click', () => close(item.run));
       if (!i) control.classList.add('command-highlight');
       return control;
     }));
     if (!available.length) {
       const notice = document.createElement('p');
-      notice.textContent = 'Nessun risultato corrispondente.';
+      notice.textContent = t('Nessun risultato corrispondente.');
       const clear = document.createElement('button');
       clear.type = 'button';
-      clear.textContent = 'Mostra tutti i comandi';
+      clear.textContent = t('Mostra tutti i comandi');
       clear.addEventListener('click', () => { filter.value = ''; draw(); filter.focus(); });
       list.append(notice, clear);
     }
@@ -181,19 +212,25 @@ export function installCommandMenu(getCommands) {
   function open() {
     filter.value = '';
     draw();
-    openDialog(dialog, filter);
+    dialog.showModal();
+    if (!reducedMotion.matches) motion = animate('normal');
+    filter.focus({ preventScroll: true });
   }
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    close();
+  });
   filter.addEventListener('input', draw);
   filter.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
       event.preventDefault();
-      dialog.close();
+      close();
       return;
     }
     if (!available.length) return;
     if (event.key === 'Enter') {
       event.preventDefault();
-      execute(available[index]);
+      close(available[index].run);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       list.children[index].classList.remove('command-highlight');
@@ -202,16 +239,17 @@ export function installCommandMenu(getCommands) {
       list.children[index].scrollIntoView({ block: 'nearest' });
     }
   });
-  $('#command-trigger').addEventListener('click', open);
+  trigger.addEventListener('click', open);
   document.addEventListener('keydown', event => {
     const active = $('dialog[open]');
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && (!active || active === dialog)) {
+    if (matchesShortcut(event, 'search') && (!active || active === dialog)
+      && (event.ctrlKey || event.metaKey || event.altKey || !event.target.closest('input, textarea, select, [contenteditable]'))) {
       event.preventDefault();
-      if (dialog.open) dialog.close();
+      if (dialog.open) close();
       else open();
     }
-    if (event.altKey && !event.ctrlKey && !event.metaKey && !active && !event.target.closest('input, textarea, select, [contenteditable]')) {
-      const command = getCommands().find(item => item.key === event.key.toLowerCase());
+    if (!event.defaultPrevented && !active && !event.target.closest('input, textarea, select, [contenteditable]')) {
+      const command = getCommands().find(item => item.key && matchesShortcut(event, item.key));
       if (command) { event.preventDefault(); command.run(); }
     }
   });

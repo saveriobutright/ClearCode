@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import ts from 'typescript';
 
-const files = ['server.mjs', ...['src', 'scripts', 'tests'].flatMap(directory =>
+const files = ['server.mjs', 'app-assets.mjs', ...['src', 'desktop', 'scripts', 'tests'].flatMap(directory =>
   readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile() && /\.m?js$/.test(entry.name))
     .map(entry => join(entry.parentPath, entry.name)),

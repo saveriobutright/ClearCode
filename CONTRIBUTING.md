@@ -1,6 +1,6 @@
 # Contributing to ClearCode
 
-Start with the [local setup](README.md#quick-start) and check the [analyzer’s current scope](README.md#current-limitations). The workspace is currently in Italian. The README and contribution guide are in English.
+Start with the [local setup](README.md#quick-start) and check the [analyzer’s current scope](README.md#current-limitations). The interface is available in Italian and English.
 
 ## Report a problem
 

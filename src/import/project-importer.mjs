@@ -1,3 +1,4 @@
+import { t } from '../i18n.mjs';
 import { $ } from '../ui/dom.mjs';
 import { openDialog, toast } from '../ui/interface.mjs';
 import { readRepository, repositoryAddress, repositoryExample } from './github.mjs';
@@ -25,7 +26,7 @@ function analyzeFiles(files, readme, signal) {
       if (data.error) finish(reject, new Error(data.error));
       else finish(resolve, data.model);
     }, { once: true });
-    worker.addEventListener('error', () => finish(reject, new Error('Impossibile avviare l’analisi in background.')), { once: true });
+    worker.addEventListener('error', () => finish(reject, new Error(t('Impossibile avviare l’analisi in background.'))), { once: true });
     worker.postMessage({ files, readme });
   });
 }
@@ -56,7 +57,7 @@ export function createProjectImporter(loadProject) {
     const eligible = withinSourceLimits(source);
     if (!eligible.length) {
       setActivity('');
-      toast('Nessun sorgente JavaScript, TypeScript o Svelte nella selezione.', { error: true, undo: () => $('#folder').click(), action: 'Scegli cartella' });
+      toast(t('Nessun sorgente JavaScript, TypeScript o Svelte nella selezione.'), { error: true, undo: () => $('#folder').click(), action: t('Scegli cartella') });
       return;
     }
     try {
@@ -64,7 +65,7 @@ export function createProjectImporter(loadProject) {
         .filter(file => !file.path.startsWith('public/') || !/(?:license|copyright|generated|emscripten)/i.test(file.text.slice(0, 2600))
           || !/\.js$/i.test(file.path));
       if (signal.aborted) return;
-      if (!files.length) throw new Error('La selezione contiene solo script statici generati o di terze parti.');
+      if (!files.length) throw new Error(t('La selezione contiene solo script statici generati o di terze parti.'));
       const readmeFile = selected.find(file => isProjectReadme(relative(file)) && file.size <= readmeByteLimit);
       const readme = readmeFile && await readmeFile.text().then(text => ({ path: relative(readmeFile), text }), () => undefined);
       if (signal.aborted) return;
@@ -73,16 +74,16 @@ export function createProjectImporter(loadProject) {
       activeRepo = undefined;
       const warnings = [];
       if (selected.some(file => /\.rs$/i.test(relative(file).split('/').at(-1)) && !relative(file).split('/').includes('target'))) {
-        warnings.push('Sorgenti Rust esclusi da questa analisi');
+        warnings.push(t('Sorgenti Rust esclusi da questa analisi'));
       }
       const title = selected[0].webkitRelativePath.split('/')[0];
       const fingerprint = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([title, files, readme])));
       if (signal.aborted) return;
       const id = 'folder:' + Array.from(new Uint8Array(fingerprint), byte => byte.toString(16).padStart(2, '0')).join('');
       loadProject({ id, source: 'Cartella locale', title, model: analyzed, omitted: source.length - files.length, warnings });
-      toast('Cartella analizzata');
+      toast(t('Cartella analizzata'));
     } catch (error) {
-      if (!signal.aborted) toast(error.message, { error: true, undo: () => $('#folder').click(), action: 'Scegli cartella' });
+      if (!signal.aborted) toast(error.message, { error: true, undo: () => $('#folder').click(), action: t('Scegli cartella') });
     } finally {
       if (!signal.aborted) setActivity('');
     }
@@ -125,13 +126,13 @@ export function createProjectImporter(loadProject) {
       if (repoCache.size >= 3) repoCache.delete(repoCache.keys().next().value);
       repoCache.set(key, entry);
       showRepository(key, entry, Boolean(cached));
-      toast(cached ? 'Repository aggiornata' : 'Repository analizzata');
+      toast(cached ? t('Repository aggiornata') : t('Repository analizzata'));
     } catch (error) {
       if (signal.aborted) return;
       const reason = error.name === 'TimeoutError' || error instanceof TypeError
-        ? 'GitHub non è raggiungibile. Puoi usare una copia locale.'
+        ? t('GitHub non è raggiungibile. Puoi usare una copia locale.')
         : error.message;
-      if (cached) toast('Aggiornamento non disponibile. Stai usando l’ultima copia aperta.', { error: true });
+      if (cached) toast(t('Aggiornamento non disponibile. Stai usando l’ultima copia aperta.'), { error: true });
       else {
         repoError(reason);
         if (!$('#commands').open) openGitHub();
@@ -144,7 +145,7 @@ export function createProjectImporter(loadProject) {
 
   function showRepository(key, entry, preserve = false) {
     activeRepo = key;
-    const warnings = entry.truncated ? ['Elenco parziale dei sorgenti'] : [];
+    const warnings = entry.truncated ? [t('Elenco parziale dei sorgenti')] : [];
     loadProject({ id: 'github:' + key, source: 'GitHub', title: entry.name, model: entry.model, omitted: entry.omitted, warnings, preserve });
   }
 
@@ -159,12 +160,13 @@ export function createProjectImporter(loadProject) {
   async function restore(read) {
     const signal = beginImport();
     activeRepo = undefined;
-    setActivity('Apertura del progetto salvato.');
+    setActivity(t('Apertura del progetto salvato.'));
     try {
       const project = await read();
       if (signal.aborted) return;
-      if (!project) throw new Error('La copia locale del progetto non è disponibile.');
+      if (!project) throw new Error(t('La copia locale del progetto non è disponibile.'));
       loadProject(project);
+      return true;
     } catch (error) {
       if (!signal.aborted) toast(error.message, { error: true });
     } finally {
