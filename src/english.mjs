@@ -1,6 +1,30 @@
 // Italian source messages and their English equivalents.
 export const english = new Map(`
 Lingua|Language
+Analisi d'impatto|Impact analysis
+L'analisi statica indica cosa potrebbe essere coinvolto.|Static analysis shows what might be affected.
+Chiamanti|Callers
+Test coinvolti|Affected tests
+Operazioni coinvolte|Affected operations
+Chiamate non risolte|Unresolved calls
+Nessuna evidenza trovata.|No evidence found.
+Risolto|Resolved
+Inferito|Inferred
+Distanza|Distance
+Confronta revisioni|Compare revisions
+Confronta|Compare
+Prima|Before
+Dopo|After
+Simboli|Symbols
+Aggiunto|Added
+Rimosso|Removed
+Modificato|Changed
+La revisione non contiene sorgenti supportati.|The revision contains no supported source files.
+Confronto parziale. Alcuni file superano i limiti di importazione.|Partial comparison. Some files exceed the import limits.
+Confronto completato.|Comparison complete.
+Annulla analisi|Cancel analysis
+Analisi annullata|Analysis canceled
+Analisi dei sorgenti|Analyzing source files
 Salvare le modifiche?|Save changes?
 Continua a modificare|Keep editing
 Scarta modifiche|Discard changes

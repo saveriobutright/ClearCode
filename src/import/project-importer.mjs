@@ -2,34 +2,19 @@ import { t } from '../i18n.mjs';
 import { $ } from '../ui/dom.mjs';
 import { openDialog, toast } from '../ui/interface.mjs';
 import { readRepository, repositoryAddress, repositoryExample } from './github.mjs';
-import { isProjectReadme, isSource, readmeByteLimit, withinSourceLimits } from './source-files.mjs';
+import { isProjectReadme, isSource, readmeByteLimit, selectProjectConfigs, withinSourceLimits } from './source-files.mjs';
+
+import { analyzeFiles } from './analyze-files.mjs';
 
 function setActivity(message) {
   const activity = $('#activity');
   activity.hidden = !message;
-  activity.textContent = message;
+  activity.textContent = t(message);
+  $('#cancel-import').hidden = !message;
   $('.workspace').setAttribute('aria-busy', String(Boolean(message)));
 }
 
-function analyzeFiles(files, readme, signal) {
-  return new Promise((resolve, reject) => {
-    signal.throwIfAborted();
-    const worker = new Worker('/src/analysis/analyzer-worker.js');
-    function finish(handler, value) {
-      signal.removeEventListener('abort', onAbort);
-      worker.terminate();
-      handler(value);
-    }
-    function onAbort() { finish(reject, signal.reason); }
-    signal.addEventListener('abort', onAbort, { once: true });
-    worker.addEventListener('message', ({ data }) => {
-      if (data.error) finish(reject, new Error(data.error));
-      else finish(resolve, data.model);
-    }, { once: true });
-    worker.addEventListener('error', () => finish(reject, new Error(t('Impossibile avviare l’analisi in background.'))), { once: true });
-    worker.postMessage({ files, readme });
-  });
-}
+const progress = percentage => setActivity(t('Analisi dei sorgenti') + ' ' + percentage + '%');
 
 export function createProjectImporter(loadProject) {
   let controller, activeRepo;
@@ -69,7 +54,9 @@ export function createProjectImporter(loadProject) {
       const readmeFile = selected.find(file => isProjectReadme(relative(file)) && file.size <= readmeByteLimit);
       const readme = readmeFile && await readmeFile.text().then(text => ({ path: relative(readmeFile), text }), () => undefined);
       if (signal.aborted) return;
-      const analyzed = await analyzeFiles(files, readme, signal);
+      const configs = await Promise.all(selectProjectConfigs(selected, relative)
+        .map(async file => ({ path: relative(file), text: await file.text() })));
+      const analyzed = await analyzeFiles(files, readme, signal, configs, progress);
       if (signal.aborted) return;
       activeRepo = undefined;
       const warnings = [];
@@ -77,7 +64,7 @@ export function createProjectImporter(loadProject) {
         warnings.push(t('Sorgenti Rust esclusi da questa analisi'));
       }
       const title = selected[0].webkitRelativePath.split('/')[0];
-      const fingerprint = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([title, files, readme])));
+      const fingerprint = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(configs.length ? [title, files, readme, configs] : [title, files, readme])));
       if (signal.aborted) return;
       const id = 'folder:' + Array.from(new Uint8Array(fingerprint), byte => byte.toString(16).padStart(2, '0')).join('');
       loadProject({ id, source: 'Cartella locale', title, model: analyzed, omitted: source.length - files.length, warnings });
@@ -118,7 +105,7 @@ export function createProjectImporter(loadProject) {
     try {
       const result = await readRepository(url, AbortSignal.any([signal, AbortSignal.timeout(30000)]), fetch, cached);
       if (signal.aborted || cached?.sha === result.sha) return;
-      const analyzed = await analyzeFiles(result.files, result.readme, signal);
+      const analyzed = await analyzeFiles(result.files, result.readme, signal, result.configs, progress);
       if (signal.aborted) return;
       const { name, sha, omitted, truncated } = result;
       const entry = { name, sha, omitted, truncated, model: analyzed };
@@ -149,6 +136,7 @@ export function createProjectImporter(loadProject) {
     loadProject({ id: 'github:' + key, source: 'GitHub', title: entry.name, model: entry.model, omitted: entry.omitted, warnings, preserve });
   }
 
+  $('#cancel-import').addEventListener('click', () => { cancel(); toast(t('Analisi annullata')); });
   $('#folder').addEventListener('change', importFolder);
   $('#show-github').addEventListener('click', openGitHub);
   $('#open-folder').addEventListener('click', () => $('#folder').click());

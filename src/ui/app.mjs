@@ -11,6 +11,7 @@ import { booking } from './demo.mjs';
 import { createJourney } from './booking-journey.mjs';
 import { createConnectionsPanel } from './connections-panel.mjs';
 import { installGraphFullscreen } from './graph-fullscreen.mjs';
+import { installRevisionComparison, showImpact } from './project-insights.mjs';
 import { installShortcutSettings, matchesShortcut } from './shortcuts.mjs';
 import { $, button, el } from './dom.mjs';
 import { renderDemoExercise } from './exercise-panel.mjs';
@@ -252,6 +253,7 @@ function open(node, line, keepScope = false) {
     const focus = button(t('Metti a fuoco'), () => focusOn(node));
     if (node === focusView?.anchor) focus.disabled = true;
     inspector.querySelector('h2').after(focus);
+    if (node.kind === 'function') focus.after(button(t('Analisi d’impatto'), () => openImpact(node)));
   }
   if (projectId) recentProjects.update(projectId, currentView());
 }
@@ -591,6 +593,11 @@ $('#print').addEventListener('click', () => {
 });
 for (const select of [$('#operation'), $('#guide-operation')]) select.addEventListener('change', () => selectOperation(select.value, true));
 
+async function openImpact(node) {
+  await fullscreen.exit();
+  showImpact(model, node, operations, revealNode, startJourney);
+}
+const compareRevisions = installRevisionComparison();
 installDialogs();
 const showShortcuts = installShortcutSettings();
 $('#open-shortcuts').addEventListener('click', () => dismissSettings(showShortcuts));
@@ -603,6 +610,8 @@ document.addEventListener('keydown', event => {
   }
 });
 installCommandMenu(query => [
+  { label: t('Confronta revisioni'), run: async () => { await fullscreen.exit(); compareRevisions(); } },
+  ...(selection?.kind === 'function' ? [{ label: t('Analisi d’impatto'), run: () => openImpact(selection) }] : []),
   { label: t('Importa da GitHub'), key: 'github', run: importer.openGitHub },
   { label: t('Apri cartella'), key: 'folder', run: () => $('#folder').click() },
   { label: t('Apri guida'), run: () => showGuide() },

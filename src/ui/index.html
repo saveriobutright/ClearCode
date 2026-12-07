@@ -105,6 +105,7 @@
           <button id="demo" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-graph"/></svg>Apri demo</button>
         </div>
         <input class="visually-hidden" type="file" id="folder" webkitdirectory multiple tabindex="-1">
+        <button id="cancel-import" type="button" hidden>Annulla analisi</button>
         <details class="sidebar-accordion" id="recent-projects" hidden>
           <summary><svg class="ui-icon" aria-hidden="true"><use href="#icon-folder"/></svg>Progetti recenti</summary>
           <div id="recent-list"></div>
@@ -338,6 +339,29 @@
   <div class="command-help"><span><kbd>↑</kbd> <kbd>↓</kbd> Naviga</span><span><kbd>Invio</kbd> Apri</span><span><kbd>Esc</kbd> Chiudi</span></div>
 </dialog>
 
+<dialog id="impact" aria-labelledby="impact-title">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <div class="dialog-heading"><h2 id="impact-title">Analisi d’impatto</h2><button class="dialog-close" type="button" data-close aria-label="Chiudi">×</button></div>
+  <p id="impact-target" tabindex="-1"></p>
+  <p class="muted">L’analisi statica indica cosa potrebbe essere coinvolto.</p>
+  <div id="impact-results"></div>
+</dialog>
+<dialog id="revision-comparison" aria-labelledby="revision-title">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <div class="dialog-heading"><h2 id="revision-title">Confronta revisioni</h2><button class="dialog-close" type="button" data-close aria-label="Chiudi">×</button></div>
+  <form id="revision-comparison-form">
+    <label for="revision-before">Prima</label>
+    <input id="revision-before" type="file" webkitdirectory multiple required>
+    <label for="revision-after">Dopo</label>
+    <input id="revision-after" type="file" webkitdirectory multiple required>
+    <div class="import-controls">
+      <button id="cancel-comparison" type="button" hidden>Annulla analisi</button>
+      <button class="primary" type="submit">Confronta</button>
+    </div>
+  </form>
+  <p id="revision-status" role="status"></p>
+  <div id="revision-results"></div>
+</dialog>
 <ol id="toasts" aria-label="Notifiche" aria-live="polite"></ol>
 </body>
 </html>

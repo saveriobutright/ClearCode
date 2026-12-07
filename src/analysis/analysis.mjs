@@ -4,8 +4,10 @@ import { createSourceProgram } from './source-program.mjs';
 import { readProjectContext } from './readme.mjs';
 import { createHttpClientResolver } from './http-client.mjs';
 
-export function analyze(ts, files, { parseSvelte, semanticAreas = false, readme } = {}) {
-  const { program, originals, warnings, resolve, templates } = createSourceProgram(ts, files, parseSvelte);
+export function analyze(ts, files, { parseSvelte, semanticAreas = false, readme, configs, cache, onProgress = () => {} } = {}) {
+  onProgress(15);
+  const { program, originals, warnings, resolve, templates } = createSourceProgram(ts, files, parseSvelte, configs, cache);
+  onProgress(40);
   const checker = program.getTypeChecker();
   const byDeclaration = new Map();
   const byFile = new Map();
@@ -45,10 +47,11 @@ export function analyze(ts, files, { parseSvelte, semanticAreas = false, readme 
       parent: group, children: [] });
     byFile.set(file.fileName, fileNode);
     function recordImport(module, kind) {
-      if (!module || !ts.isStringLiteralLike(module)) return;
-      const name = module.text;
-      imports.push({ from: fileNode, target: resolve(name, file.fileName)?.resolvedFileName,
-        name, line: location(module.getStart(file)), kind });
+      if (!module) return;
+      for (const name of importCandidates(ts, module)) {
+        imports.push({ from: fileNode, target: resolve(name, file.fileName)?.resolvedFileName,
+          name, line: location(module.getStart(file)), kind });
+      }
     }
     function walk(ast, parent) {
       const container = ts.isClassDeclaration(ast) || ts.isClassExpression(ast);
@@ -72,6 +75,7 @@ export function analyze(ts, files, { parseSvelte, semanticAreas = false, readme 
         const publicName = publicNode.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword);
         const description = callable ? describeFunction(ts, ast, title) : { summary: 'Raggruppa i membri della classe.' };
         parent = add({ name, kind: container ? 'class' : 'function', path, start, end: location(ast.end), parent,
+          offset: ast.getStart(file), endOffset: ast.end,
           children: [], public: publicName, test: title, returnsValue: Boolean(callable && hasReturnValue(ts, ast.body)),
           fields: callable ? readRequestFields(ts, ast) : [], ...description });
         if (callable && !callback && ast.parameters.every(parameter => ts.isIdentifier(parameter.name) && !parameter.initializer && !parameter.dotDotDotToken)
@@ -147,7 +151,7 @@ export function analyze(ts, files, { parseSvelte, semanticAreas = false, readme 
       }
       if (ts.isCallExpression(ast) || ts.isNewExpression(ast)) {
         if (ast.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(ast.expression) && ast.expression.text === 'require')) {
-          recordImport(ast.arguments?.[0], 'import');
+          recordImport(ast.arguments?.[0], 'dynamic');
         } else unresolved.push({ ast, from: parent, file });
       }
       ts.forEachChild(ast, child => walk(child, parent));
@@ -372,9 +376,27 @@ export function analyze(ts, files, { parseSvelte, semanticAreas = false, readme 
       call.example = { title: from.test, inputs: args.map(item => item.value), expected: expected.value, from, line: call.line };
     }
   }
+  onProgress(90);
   inferBehavior(nodes, calls, interactions, imports);
   return { root, nodes, calls, imports, warnings, interactions, context: readProjectContext(readme),
     files: new Map(files.map(file => [file.path, file.text])) };
+}
+
+function importCandidates(ts, node, depth = 0) {
+  if (depth > 8) return [];
+  if (ts.isStringLiteralLike(node)) return [node.text];
+  if (ts.isParenthesizedExpression(node)) return importCandidates(ts, node.expression, depth + 1);
+  if (ts.isConditionalExpression(node)) {
+    const yes = importCandidates(ts, node.whenTrue, depth + 1), no = importCandidates(ts, node.whenFalse, depth + 1);
+    return yes.length && no.length ? [...new Set([...yes, ...no])].slice(0, 32) : [];
+  }
+  if (ts.isTemplateExpression(node)) {
+    return node.templateSpans.reduce((prefixes, span) => {
+      const suffixes = importCandidates(ts, span.expression, depth + 1);
+      return prefixes.flatMap(prefix => suffixes.map(suffix => prefix + suffix + span.literal.text)).slice(0, 32);
+    }, [node.head.text]);
+  }
+  return [];
 }
 
 function readRequestFields(ts, fn) {

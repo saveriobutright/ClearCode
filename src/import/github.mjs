@@ -1,5 +1,5 @@
 import { t } from '../i18n.mjs';
-import { isProjectReadme, isSource, readmeByteLimit, withinSourceLimits } from './source-files.mjs';
+import { isProjectReadme, isSource, readmeByteLimit, selectProjectConfigs, withinSourceLimits } from './source-files.mjs';
 
 export const repositoryExample = 'https://github.com/JosephDoUrden/Book-Store-Project';
 
@@ -53,5 +53,10 @@ export async function readRepository(address, signal, fetcher = fetch, cached) {
   }
   const readmeEntry = blobs.find(item => isProjectReadme(item.path) && item.size <= readmeByteLimit);
   const readme = readmeEntry && await download(readmeEntry).catch(() => undefined);
-  return { name: owner + '/' + repo, sha: commit.sha, files, readme, omitted: source.length - files.length, truncated: tree.truncated === true };
+  const configs = [];
+  for (const entry of selectProjectConfigs(blobs)) {
+    const config = await download(entry).catch(() => undefined);
+    if (config) configs.push(config);
+  }
+  return { name: owner + '/' + repo, sha: commit.sha, files, readme, configs, omitted: source.length - files.length, truncated: tree.truncated === true };
 }

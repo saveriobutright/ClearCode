@@ -10,6 +10,17 @@ export function isProjectReadme(path) {
 
 export const readmeByteLimit = 64_000;
 
+export function isProjectConfig(path) {
+  const parts = path.split('/');
+  return /^(?:tsconfig|jsconfig|package)\.json$/i.test(parts.at(-1))
+    && !parts.some(part => part.startsWith('.') || ['node_modules', 'dist', 'build', 'vendor', 'coverage', 'target'].includes(part));
+}
+
+export function selectProjectConfigs(files, pathOf = file => file.path) {
+  return files.filter(file => file.size <= readmeByteLimit && isProjectConfig(pathOf(file)))
+    .sort((a, b) => pathOf(a).split('/').length - pathOf(b).split('/').length).slice(0, 40);
+}
+
 export function withinSourceLimits(files) {
   const selected = [];
   let bytes = 0;
