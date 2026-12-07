@@ -1,0 +1,65 @@
+name: Release Windows preview
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  windows-preview:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify the version
+        run: |
+          $expected = 'v' + (Get-Content -Raw package.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne $expected) { throw "Expected tag $expected" }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build:desktop
+      - run: npm run test:desktop
+      - name: Generate the checksum
+        run: |
+          $zip = 'ClearCode-win32-x64.zip'
+          $hash = (Get-FileHash "dist/$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-preview
+          path: |
+            dist/ClearCode-win32-x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+  publish:
+    needs: windows-preview
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-preview
+          path: release
+      - name: Publish the preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          sha256sum --check SHA256SUMS.txt
+          if assets=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null); then
+            for name in ClearCode-win32-x64.zip SHA256SUMS.txt; do
+              if ! grep -Fxq "$name" <<< "$assets"; then
+                gh release upload "$GITHUB_REF_NAME" "$name" --repo "$GITHUB_REPOSITORY"
+              fi
+            done
+          else
+            gh release create "$GITHUB_REF_NAME" ClearCode-win32-x64.zip SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --generate-notes \
+              --notes "Windows x64 portable preview. Extract the entire ZIP and run ClearCode.exe."
+          fi

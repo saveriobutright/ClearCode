@@ -1,6 +1,6 @@
 {
   "name": "codice-in-chiaro",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,8 @@
     "build:desktop": "node scripts/build-desktop.mjs",
     "lint": "node scripts/lint.mjs",
     "test": "node --test tests/unit/*.test.mjs",
-    "test:browser": "node --test tests/browser/*.test.mjs"
+    "test:browser": "node --test tests/browser/*.test.mjs",
+    "test:desktop": "node --test tests/desktop/*.test.mjs"
   },
   "dependencies": {
     "svelte": "5.58.0",
